@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alpine Fairview — Agent Income Calculator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-slate-teal: #5f7b82;
+      --color-slate-teal-dark: #2c4249;
+      --color-slate-footer: #1b282c;
+      --color-mint-green: #2ee59d;
+      --color-mint-green-hover: #24cc8a;
+      --color-mint-text: #0f3828;
+      --color-icy-blue: #e4eff2;
+      --color-powder-blue: #b8d0d6;
+      --color-offwhite: #f7f9fa;
+      --color-white: #ffffff;
+      --color-near-black: #162124;
+      --color-text-muted: #556970;
+      --color-card-border: #dce6e9;
+      --color-disabled: #c5d4d8;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --shadow-sm: 0 4px 14px rgba(22, 33, 36, 0.06);
+      --shadow-md: 0 10px 28px rgba(22, 33, 36, 0.09);
+      --transition: all 0.2s ease;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); background: var(--color-offwhite); color: var(--color-near-black); line-height: 1.5; -webkit-font-smoothing: antialiased; padding-bottom: 48px; }
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    .top-banner { background: linear-gradient(160deg, var(--color-slate-footer) 0%, var(--color-slate-teal-dark) 100%); color: var(--color-white); text-align: center; padding: 36px 20px; margin-bottom: 32px; border-bottom: 3px solid var(--color-mint-green); }
+    .brand-pill { display: inline-block; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); border-radius: 50px; padding: 5px 14px; font-size: .75rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 12px; color: var(--color-mint-green); }
+    .top-banner h1 { font-family: var(--font-serif); font-weight: 400; font-size: clamp(2rem, 4vw, 2.9rem); line-height: 1.1; margin-bottom: 8px; }
+    .top-banner p { color: var(--color-icy-blue); font-size: 1rem; max-width: 620px; margin: 0 auto; }
+
+    .lead-btn { display: flex; align-items: center; justify-content: center; text-align: center; background: var(--color-mint-green); color: var(--color-mint-text); font-family: var(--font-sans); font-weight: 800; font-size: .95rem; text-decoration: none; padding: 13px 20px; border-radius: 50px; min-height: 48px; border: none; cursor: pointer; transition: var(--transition); width: 100%; }
+    .lead-btn:hover { background: var(--color-mint-green-hover); }
+    .lead-btn.calc-btn-outline { background: var(--color-white); color: var(--color-slate-teal-dark); border: 2px solid var(--color-slate-teal); }
+    .lead-btn.calc-btn-outline:hover { background: var(--color-icy-blue); }
+
+    .calc-layout { display: grid; grid-template-columns: 340px 1fr; gap: 24px; align-items: start; }
+    .calc-card { background: var(--color-white); border: 1px solid var(--color-card-border); border-radius: 12px; box-shadow: var(--shadow-sm); overflow: hidden; text-align: left; }
+    .calc-card-head { background: var(--color-slate-footer); color: var(--color-white); font-weight: 800; padding: 16px 20px; }
+    .calc-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--color-card-border); }
+    .calc-row:nth-of-type(odd) { background: var(--color-offwhite); }
+    .calc-row label, .calc-row .calc-label { font-weight: 700; font-size: .92rem; color: var(--color-near-black); line-height: 1.3; }
+    .calc-row .calc-label small, .calc-row label small { display: block; font-weight: 500; font-size: .74rem; color: var(--color-text-muted); margin-top: 2px; }
+    .calc-field { display: flex; align-items: stretch; width: 122px; flex-shrink: 0; border: 1px solid var(--color-disabled); border-radius: 6px; overflow: hidden; background: var(--color-white); }
+    .calc-field:focus-within { border-color: var(--color-mint-green); box-shadow: 0 0 0 3px rgba(46, 229, 157, .3); }
+    .calc-field input { width: 100%; min-width: 0; border: none; outline: none; padding: 9px 10px; font-family: var(--font-sans); font-size: .95rem; font-weight: 600; color: var(--color-near-black); background: transparent; -moz-appearance: textfield; }
+    .calc-field input::-webkit-outer-spin-button, .calc-field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .calc-field .adorn { display: flex; align-items: center; padding: 0 10px; background: var(--color-offwhite); color: var(--color-text-muted); font-weight: 700; font-size: .85rem; }
+    .calc-toggle { display: grid; grid-template-columns: 1fr 1fr; width: 122px; flex-shrink: 0; border: 1px solid var(--color-disabled); border-radius: 6px; overflow: hidden; background: var(--color-offwhite); padding: 2px; gap: 2px; }
+    .calc-toggle-btn { border: none; background: transparent; font-family: var(--font-sans); font-size: .78rem; font-weight: 800; color: var(--color-text-muted); padding: 7px 4px; border-radius: 4px; cursor: pointer; transition: var(--transition); }
+    .calc-toggle-btn.active { background: var(--color-mint-green); color: var(--color-mint-text); }
+    .calc-toggle-btn[data-sub="0"].active { background: var(--color-slate-teal-dark); color: var(--color-white); }
+    .calc-fixed { width: 122px; flex-shrink: 0; text-align: right; font-weight: 800; font-size: .95rem; color: var(--color-slate-teal-dark); padding: 9px 4px; }
+    .calc-actions { display: grid; gap: 10px; padding: 18px 20px 20px; border-top: 1px solid var(--color-card-border); }
+    .calc-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    .calc-table thead th { background: var(--color-slate-footer); color: var(--color-white); text-align: right; font-weight: 800; padding: 16px; }
+    .calc-table tbody tr { border-top: 1px solid var(--color-card-border); }
+    .calc-table tbody tr:nth-child(even) { background: var(--color-offwhite); }
+    .calc-table tbody th { text-align: left; font-weight: 700; color: var(--color-near-black); padding: 14px 16px; }
+    .calc-table tbody th small { display: block; font-weight: 500; font-size: .76rem; color: var(--color-text-muted); margin-top: 4px; line-height: 1.4; max-width: 320px; }
+    .calc-table tbody td { text-align: right; padding: 14px 16px; font-variant-numeric: tabular-nums; color: var(--color-near-black); white-space: nowrap; }
+    .calc-table tbody tr.hl { background: var(--color-mint-green); border-top-color: var(--color-mint-green); }
+    .calc-table tbody tr.hl th, .calc-table tbody tr.hl td { color: var(--color-mint-text); font-weight: 800; }
+    .calc-table tbody tr.hl th small { color: var(--color-mint-text); opacity: .85; }
+    .calc-foot { padding: 16px 20px; font-size: .84rem; color: var(--color-text-muted); border-top: 1px solid var(--color-card-border); line-height: 1.55; }
+    .calc-foot strong { color: var(--color-near-black); }
+
+    .compound-card { margin-top: 32px; background: var(--color-white); border: 1px solid var(--color-card-border); border-radius: 14px; box-shadow: var(--shadow-md); overflow: hidden; text-align: left; }
+    .compound-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--color-slate-footer); color: var(--color-white); padding: 18px 24px; }
+    .compound-head h3 { font-family: var(--font-serif); font-weight: 400; font-size: 1.45rem; color: var(--color-white); margin: 0 0 2px; }
+    .compound-head p { color: var(--color-powder-blue); font-size: .86rem; margin: 0; }
+    .compound-mode-toggle { display: inline-flex; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); border-radius: 8px; padding: 3px; gap: 3px; }
+    .compound-mode-btn { border: none; background: transparent; color: var(--color-icy-blue); font-family: var(--font-sans); font-size: .78rem; font-weight: 800; padding: 7px 12px; border-radius: 6px; cursor: pointer; transition: var(--transition); }
+    .compound-mode-btn.active { background: var(--color-mint-green); color: var(--color-mint-text); }
+    .compound-body { padding: 24px; }
+    .compound-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 22px; }
+    .compound-kpi { background: var(--color-offwhite); border: 1px solid var(--color-card-border); border-radius: 10px; padding: 14px 16px; }
+    .compound-kpi.highlight { background: rgba(46, 229, 157, .14); border-color: var(--color-mint-green); }
+    .compound-kpi-label { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); }
+    .compound-kpi-val { font-family: var(--font-serif); font-size: 1.75rem; line-height: 1.15; color: var(--color-slate-teal-dark); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .compound-kpi.highlight .compound-kpi-val { color: var(--color-mint-text); }
+    .compound-kpi-sub { font-size: .78rem; font-weight: 600; color: var(--color-text-muted); }
+    .compound-kpi.highlight .compound-kpi-sub { color: var(--color-mint-text); font-weight: 700; }
+    .compound-legend-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; font-size: .8rem; }
+    .compound-legend-items { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; color: var(--color-near-black); font-weight: 600; }
+    .compound-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .compound-swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+    .sw-base { background: #4a6670; }
+    .sw-gi { background: #38bdf8; }
+    .sw-graded { background: #f59e0b; }
+    .sw-level { background: #2ee59d; }
+    .sw-resid { background: #a855f7; }
+    .compound-readout { font-size: .82rem; font-weight: 700; color: var(--color-slate-teal-dark); background: var(--color-icy-blue); padding: 5px 12px; border-radius: 50px; }
+    .compound-years-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+    .compound-yr-tag { text-align: center; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 6px 10px; border-radius: 6px; background: var(--color-offwhite); color: var(--color-slate-teal-dark); border: 1px solid var(--color-card-border); }
+    .compound-yr-tag.yr2 { background: rgba(46, 229, 157, .2); color: var(--color-mint-text); border-color: var(--color-mint-green); }
+    .compound-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; align-items: end; height: 220px; padding: 18px 4px 0; border-bottom: 2px solid var(--color-card-border); position: relative; }
+    .compound-bar-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: pointer; position: relative; }
+    .compound-bar-val { font-size: .64rem; font-weight: 700; color: var(--color-slate-teal-dark); margin-bottom: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .85; }
+    .compound-bar-col.m12 .compound-bar-val { color: var(--color-mint-text); font-weight: 800; opacity: 1; }
+    .compound-bar-stack { width: 100%; border-radius: 4px 4px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; transition: transform .15s ease, filter .15s ease; }
+    .compound-bar-col:hover .compound-bar-stack { filter: brightness(1.08); transform: scaleY(1.02); transform-origin: bottom; }
+    .compound-bar-col.m12 .compound-bar-stack { box-shadow: 0 0 0 2px var(--color-mint-text); }
+    .compound-xlabels { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; padding: 6px 4px 0; text-align: center; font-size: .72rem; font-weight: 700; color: var(--color-text-muted); }
+    .compound-xlabels .m-hl { color: var(--color-mint-text); font-weight: 800; }
+    .compound-milestones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--color-card-border); }
+    .compound-ms { font-size: .84rem; line-height: 1.5; color: var(--color-text-muted); }
+    .compound-ms strong { display: block; color: var(--color-near-black); font-size: .88rem; margin-bottom: 2px; }
+    .calc-disclaimer { max-width: 860px; margin: 24px auto 0; text-align: center; color: var(--color-text-muted); font-size: .82rem; line-height: 1.6; }
+
+    @media (max-width: 1000px) {
+      .calc-layout { grid-template-columns: 1fr; }
+      .compound-kpis { grid-template-columns: repeat(2, 1fr); }
+      .compound-milestones { grid-template-columns: 1fr; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-banner">
+    <span class="brand-pill">Alpine Fairview Producers</span>
+    <h1>Agent Income &amp; Compounding Calculator</h1>
+    <p>Estimate your daily, monthly, and annual commissions, net profit, and 24-month compounding trajectory.</p>
+  </div>
+
+  <div class="container">
+    <div class="calc-layout">
+      <div class="calc-card calc-inputs">
+        <div class="calc-card-head">Inputs</div>
+        <div class="calc-fields">
+          <div class="calc-row"><label for="in-cpl">Cost per lead</label>
+            <div class="calc-field"><span class="adorn">$</span><input id="in-cpl" type="number" inputmode="decimal" min="0" step="0.5" value="14"></div></div>
+
+          <div class="calc-row"><span class="calc-label">Monthly subscription<small>$299/mo &middot; Off for inbounds</small></span>
+            <div class="calc-toggle" role="group" aria-label="Monthly subscription">
+              <button type="button" class="calc-toggle-btn" data-sub="1">On</button>
+              <button type="button" class="calc-toggle-btn active" data-sub="0">Off</button>
+            </div></div>
+
+          <div class="calc-row"><label for="in-lpd">Leads / day</label>
+            <div class="calc-field"><input id="in-lpd" type="number" inputmode="numeric" min="0" max="40" step="1" value="10"></div></div>
+
+          <div class="calc-row"><label for="in-close">Close rate</label>
+            <div class="calc-field"><input id="in-close" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="8"><span class="adorn">%</span></div></div>
+
+          <div class="calc-row"><label for="in-spouse">Spouse sale rate<small>Free leads, about 15%</small></label>
+            <div class="calc-field"><input id="in-spouse" type="number" inputmode="decimal" min="0" max="100" step="1" value="15"><span class="adorn">%</span></div></div>
+
+          <div class="calc-row"><label for="in-premium">Avg annual premium<small>$800&ndash;$1,200 typical</small></label>
+            <div class="calc-field"><span class="adorn">$</span><input id="in-premium" type="number" inputmode="numeric" min="0" step="50" value="1000"></div></div>
+
+          <div class="calc-row"><label for="in-place">Placement rate<small>75&ndash;85% typical</small></label>
+            <div class="calc-field"><input id="in-place" type="number" inputmode="decimal" min="0" max="100" step="1" value="75"><span class="adorn">%</span></div></div>
+
+          <div class="calc-row"><label for="in-gi">Graded / GI share of sales<small>10&ndash;20% typical (~50/50 split)</small></label>
+            <div class="calc-field"><input id="in-gi" type="number" inputmode="decimal" min="0" max="100" step="5" value="15"><span class="adorn">%</span></div></div>
+
+          <div class="calc-row"><label for="in-comm">Level commission</label>
+            <div class="calc-field"><input id="in-comm" type="number" inputmode="decimal" min="0" max="200" step="1" value="100"><span class="adorn">%</span></div></div>
+
+          <div class="calc-row calc-row-fixed"><span class="calc-label">Graded / GI commission<small>Fixed, about 65% vs 100% level</small></span>
+            <div class="calc-fixed">65%</div></div>
+
+          <div class="calc-row calc-row-fixed"><span class="calc-label">Advance<small>Level: 9 mo &middot; Graded: 6 mo &middot; GI: as-earned (50/50 Graded/GI)</small></span>
+            <div class="calc-fixed">9 / 6 mo</div></div>
+
+          <div class="calc-row calc-row-fixed"><span class="calc-label">Year 2+ residual<small>Fixed, avg. 6% of monthly premium after month 12</small></span>
+            <div class="calc-fixed">6%</div></div>
+
+          <div class="calc-row calc-row-fixed"><span class="calc-label">Working days / month<small>Fixed, avg. 22 working days per month</small></span>
+            <div class="calc-fixed">22 days</div></div>
+        </div>
+
+        <div class="calc-actions">
+          <button type="button" class="lead-btn" id="calc-go">Calculate</button>
+          <button type="button" class="lead-btn calc-btn-outline" id="calc-reset">Reset defaults</button>
+        </div>
+      </div>
+
+      <div class="calc-card">
+        <table class="calc-table">
+          <thead>
+            <tr><th scope="col"></th><th scope="col">Daily</th><th scope="col">Monthly (22d)</th><th scope="col">Annual</th></tr>
+          </thead>
+          <tbody id="calc-body"></tbody>
+        </table>
+        <div class="calc-foot" id="calc-foot"></div>
+      </div>
+    </div>
+
+    <div class="compound-card" id="compound-chart-card">
+      <div class="compound-head">
+        <div>
+          <h3>24-Month Compounding Income Trajectory (Year 1 vs. Year 2)</h3>
+          <p>How first-year as-earned commissions (Months 1&ndash;12) and 6% monthly residuals (Months 13&ndash;24) compound your monthly income</p>
+        </div>
+        <div class="compound-mode-toggle" role="group" aria-label="Chart display mode">
+          <button type="button" class="compound-mode-btn active" data-cmode="net">Net Profit (After Leads)</button>
+          <button type="button" class="compound-mode-btn" data-cmode="gross">Gross Commissions</button>
+        </div>
+      </div>
+
+      <div class="compound-body">
+        <div class="compound-kpis">
+          <div class="compound-kpi">
+            <div class="compound-kpi-label">Month 1 Income</div>
+            <div class="compound-kpi-val" id="cp-m1">$0/mo</div>
+            <div class="compound-kpi-sub">Upfront advance + Mo 1 GI</div>
+          </div>
+          <div class="compound-kpi">
+            <div class="compound-kpi-label">Month 12 Income (1st-Yr Stack)</div>
+            <div class="compound-kpi-val" id="cp-m12">$0/mo</div>
+            <div class="compound-kpi-sub" id="cp-boost">+$0/mo 1st-yr as-earned</div>
+          </div>
+          <div class="compound-kpi highlight">
+            <div class="compound-kpi-label">Month 24 Income (+6% Residual)</div>
+            <div class="compound-kpi-val" id="cp-m24">$0/mo</div>
+            <div class="compound-kpi-sub" id="cp-resid-boost">+$0/mo 6% renewal residual</div>
+          </div>
+          <div class="compound-kpi highlight">
+            <div class="compound-kpi-label">Year 2 Total (Mo 13&ndash;24)</div>
+            <div class="compound-kpi-val" id="cp-y2">$0</div>
+            <div class="compound-kpi-sub" id="cp-y2-diff">vs. $0 in Year 1</div>
+          </div>
+        </div>
+
+        <div class="compound-legend-bar">
+          <div class="compound-legend-items">
+            <span class="compound-legend-item"><span class="compound-swatch sw-base"></span><span id="cp-leg-base">Upfront Advance</span></span>
+            <span class="compound-legend-item"><span class="compound-swatch sw-gi"></span><span id="cp-leg-gi">GI As-Earned (Mo 1&ndash;12)</span></span>
+            <span class="compound-legend-item"><span class="compound-swatch sw-graded"></span><span id="cp-leg-graded">Graded Back-End (Mo 7&ndash;12)</span></span>
+            <span class="compound-legend-item"><span class="compound-swatch sw-level"></span><span id="cp-leg-level">Level Back-End (Mo 10&ndash;12)</span></span>
+            <span class="compound-legend-item"><span class="compound-swatch sw-resid"></span><span id="cp-leg-resid">6% Residual (Stacks Mo 13&ndash;24)</span></span>
+          </div>
+          <div class="compound-readout" id="cp-readout">Tap or hover any bar for monthly breakdown</div>
+        </div>
+
+        <div class="compound-years-head">
+          <div class="compound-yr-tag">Year 1: 1st-Year As-Earned Stacking (Months 1&ndash;12)</div>
+          <div class="compound-yr-tag yr2">Year 2: Full 1st-Year Stack + 6% Monthly Residuals (Months 13&ndash;24)</div>
+        </div>
+
+        <div class="compound-bars" id="cp-bars"></div>
+        <div class="compound-xlabels" id="cp-xlabels"></div>
+
+        <div class="compound-milestones">
+          <div class="compound-ms">
+            <strong>Months 1&ndash;9: GI &amp; Graded As-Earned Build</strong>
+            GI pays 1/12th monthly as-earned from Month 1, and Graded policies begin paying their remaining 6 months (months 7&ndash;12) starting in Month 7.
+          </div>
+          <div class="compound-ms">
+            <strong>Months 10&ndash;12: Level Back-End Surge</strong>
+            In Month 10, your 9-month Level policies begin paying their remaining 3 months (months 10&ndash;12), completing your full first-year commission stack by Month 12.
+          </div>
+          <div class="compound-ms">
+            <strong>Months 13&ndash;24+: 6% Renewal Residual Compounds</strong>
+            Once each monthly cohort passes 12 months in force, all policies switch to an average 6% monthly as-earned residual on the monthly premium&mdash;stacking every month through Year 2 and beyond.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="calc-disclaimer">For illustration only. This is not a guarantee or promise of income. Your results depend on your close rate, premium, placement rate, policy mix, carrier rules and effort. Advanced commissions can be charged back if a policy lapses within the carrier's chargeback period. Figures assume 22 selling days per month and exclude taxes and other business expenses.</p>
+  </div>
+
+  <script>
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var body = $('calc-body');
+      if (!body) return;
+
+      var DAYS = 22, MEMBERSHIP = 299;
+      var DEFAULTS = { cpl: 14, lpd: 10, close: 8, spouse: 15, premium: 1000, place: 75, gi: 15, comm: 100 };
+      var FIXED = { gicomm: 65, adv: 9, gradedAdv: 6, residual: 6 };
+      var LIMITS = { cpl: [0, 1000], lpd: [0, 40], close: [0, 100], spouse: [0, 100], premium: [0, 100000], place: [0, 100], gi: [0, 100], comm: [0, 200] };
+      var keys = Object.keys(DEFAULTS);
+      var subOn = false;
+      var chartMode = 'net';
+
+      function clamp(k, n) { return Math.min(Math.max(n, LIMITS[k][0]), LIMITS[k][1]); }
+      function read() {
+        var v = {};
+        keys.forEach(function (k) {
+          var n = parseFloat($('in-' + k).value);
+          v[k] = clamp(k, isNaN(n) ? DEFAULTS[k] : n);
+        });
+        v.gicomm = FIXED.gicomm;
+        v.adv = FIXED.adv;
+        v.gradedAdv = FIXED.gradedAdv;
+        v.residual = FIXED.residual;
+        v.sub = subOn;
+        return v;
+      }
+      function blended(v) { return ((100 - v.gi) * v.comm + v.gi * v.gicomm) / 100; }
+
+      function day(v, closeRate, lpd) {
+        var unique = lpd * closeRate / 100;
+        var spouse = unique * v.spouse / 100;
+        var sales = unique + spouse;
+        var sold = sales * v.premium;
+        var inForce = sold * v.place / 100;
+        var levelGross = inForce * ((100 - v.gi) / 100) * (v.comm / 100);
+        var giTotalGross = inForce * (v.gi / 100) * (v.gicomm / 100);
+        var gradedGross = giTotalGross * 0.5;
+        var gross = levelGross + giTotalGross;
+        var advance = (levelGross * v.adv / 12) + (gradedGross * v.gradedAdv / 12);
+        var residual = inForce * (v.residual / 100);
+        var leadCost = lpd * v.cpl;
+        var member = v.sub ? (MEMBERSHIP / DAYS) : 0;
+        return { leadCost: leadCost, member: member, leads: lpd, unique: unique, spouse: spouse, sales: sales, sold: sold,
+                 inForce: inForce, gross: gross, totalNet: gross - leadCost - member, advance: advance,
+                 net: advance - leadCost - member, receivable: gross - advance, residual: residual };
+      }
+
+      function usd(n) { var r = Math.round(n); return (r < 0 ? '-' : '') + '$' + Math.abs(r).toLocaleString('en-US'); }
+      function fmt(kind, n) {
+        if (kind === 'usd') return usd(n);
+        if (kind === 'int') return Math.round(n).toLocaleString('en-US');
+        return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      var ROWS = [
+        ['leadCost', 'Lead costs', '', 'usd'],
+        ['member', 'Membership', '$299 per month', 'usd'],
+        ['leads', 'Total leads', '', 'int'],
+        ['unique', 'Unique issued sales', '', 'dec'],
+        ['spouse', 'Spouse sales', 'Extra sales from the same leads, no added lead cost.', 'dec'],
+        ['sales', 'Total sales made', '', 'dec'],
+        ['sold', 'Total premium sold', '', 'usd'],
+        ['inForce', 'Total premium in force', 'After your placement rate.', 'usd'],
+        ['gross', 'Gross commissions', 'Blended level and graded/GI commission.', 'usd'],
+        ['totalNet', 'Total net', 'Gross commissions &minus; lead costs &minus; membership. Your monthly profit once as-earned and deferred commissions are paid (from month 12).', 'usd'],
+        ['advance', 'Advance received', '', 'usd'],
+        ['net', 'Net profit (after lead costs)', 'Advance received &minus; lead costs &minus; membership.', 'usd', 'hl'],
+        ['receivable', 'As-earned first-year commissions receivable', 'Gross &minus; advance. Paid as premiums are collected, so do not spend it before it is earned.', 'usd'],
+        ['residual', 'Year 2+ residual commission (6% as-earned)', 'After 12 months in force, policies pay an average 6% monthly residual on the monthly premium (reaching the Monthly figure by Month 24).', 'usd']
+      ];
+
+      function render() {
+        var v = read();
+        var d = day(v, v.close, v.lpd);
+        body.innerHTML = ROWS.map(function (r) {
+          var val = d[r[0]];
+          var note = r[0] === 'advance'
+            ? 'Level: ' + v.adv + '-mo advance (75%) &middot; Graded (half of Graded/GI): ' + v.gradedAdv + '-mo advance (50%) &middot; GI (half of Graded/GI): paid as-earned.'
+            : (r[0] === 'member' ? (v.sub ? '$299 per month' : 'Off (no subscription for Insurance Calls Direct inbounds)') : r[2]);
+          return '<tr' + (r[4] ? ' class="' + r[4] + '"' : '') + '><th scope="row">' + r[1] +
+            (note ? '<small>' + note + '</small>' : '') + '</th>' +
+            '<td>' + fmt(r[3], val) + '</td>' +
+            '<td>' + fmt(r[3], val * DAYS) + '</td>' +
+            '<td>' + fmt(r[3], val * DAYS * 12) + '</td></tr>';
+        }).join('');
+
+        var b = blended(v);
+        $('calc-foot').innerHTML = '<strong>Blended commission: ' + (Math.round(b * 10) / 10) + '%</strong> (' +
+          (100 - v.gi) + '% level at ' + v.comm + '% with ' + v.adv + '-mo advance, ' + (v.gi / 2) + '% graded at ' + v.gicomm + '% with ' + v.gradedAdv + '-mo advance, and ' + (v.gi / 2) + '% GI at ' + v.gicomm + '% as-earned).';
+
+        renderChart(v, d);
+      }
+
+      function renderChart(v, d) {
+        var barsEl = $('cp-bars');
+        var xlEl = $('cp-xlabels');
+        if (!barsEl || !xlEl) return;
+
+        var inForceMo = d.inForce * DAYS;
+        var cohortMonthlyPremium = inForceMo / 12;
+        var cohortResidualMo = cohortMonthlyPremium * (v.residual / 100);
+
+        var levelGrossMo = inForceMo * ((100 - v.gi) / 100) * (v.comm / 100);
+        var giTotalGrossMo = inForceMo * (v.gi / 100) * (v.gicomm / 100);
+        var gradedGrossMo = giTotalGrossMo * 0.5;
+        var giOnlyGrossMo = giTotalGrossMo * 0.5;
+        var advanceGrossMo = (levelGrossMo * v.adv / 12) + (gradedGrossMo * v.gradedAdv / 12);
+        var expensesMo = (d.leadCost + d.member) * DAYS;
+        var baseMo = chartMode === 'net' ? (advanceGrossMo - expensesMo) : advanceGrossMo;
+
+        var months = [];
+        for (var m = 1; m <= 24; m++) {
+          var giEarned = Math.min(m, 12) * (giOnlyGrossMo / 12);
+          var gradedDef = Math.max(0, Math.min(m - v.gradedAdv, 12 - v.gradedAdv)) * (gradedGrossMo / 12);
+          var levelDef = Math.max(0, Math.min(m - v.adv, 12 - v.adv)) * (levelGrossMo / 12);
+          var residMo = Math.max(0, m - 12) * cohortResidualMo;
+          var asEarnedTotal = giEarned + gradedDef + levelDef + residMo;
+          var total = baseMo + asEarnedTotal;
+          months.push({ m: m, base: baseMo, gi: giEarned, graded: gradedDef, level: levelDef, resid: residMo, asEarned: asEarnedTotal, total: total });
+        }
+
+        var m1 = months[0], m12 = months[11], m24 = months[23];
+        var y1Total = months.slice(0, 12).reduce(function (s, x) { return s + x.total; }, 0);
+        var y2Total = months.slice(12, 24).reduce(function (s, x) { return s + x.total; }, 0);
+        var yDiff = y2Total - y1Total;
+        var yPct = y1Total > 0 ? Math.round((yDiff / y1Total) * 100) : 0;
+
+        $('cp-m1').textContent = usd(m1.total) + '/mo';
+        $('cp-m12').textContent = usd(m12.total) + '/mo';
+        $('cp-boost').textContent = '+' + usd(m12.asEarned) + '/mo 1st-yr as-earned';
+        $('cp-m24').textContent = usd(m24.total) + '/mo';
+        $('cp-resid-boost').textContent = '+' + usd(m24.resid) + '/mo 6% residual (12 cohorts)';
+        $('cp-y2').textContent = usd(y2Total);
+        $('cp-y2-diff').textContent = 'vs. ' + usd(y1Total) + ' Yr 1 (+' + usd(yDiff) + (yPct > 0 ? ' / +' + yPct + '%' : '') + ')';
+
+        $('cp-leg-base').textContent = (chartMode === 'net' ? 'Upfront Net (' : 'Upfront Advance (') + usd(baseMo) + '/mo)';
+        $('cp-leg-gi').textContent = 'GI As-Earned (+' + usd(giOnlyGrossMo) + '/mo by Mo 12)';
+        $('cp-leg-graded').textContent = 'Graded Back-End (+' + usd(gradedGrossMo * (12 - v.gradedAdv) / 12) + '/mo by Mo 12)';
+        $('cp-leg-level').textContent = 'Level Back-End (+' + usd(levelGrossMo * (12 - v.adv) / 12) + '/mo by Mo 12)';
+        $('cp-leg-resid').textContent = '6% Residual (+' + usd(cohortResidualMo) + '/mo per cohort, +' + usd(m24.resid) + '/mo at Mo 24)';
+        $('cp-readout').innerHTML = 'Month 24: <strong>' + usd(m24.total) + '/mo</strong> (' + usd(m24.base) + ' base + ' + usd(m12.asEarned) + ' 1st-yr as-earned + ' + usd(m24.resid) + ' 6% residual)';
+
+        var maxVal = Math.max.apply(null, months.map(function (x) { return Math.max(0, x.total); })) * 1.12;
+        if (maxVal <= 0) maxVal = 1;
+
+        barsEl.innerHTML = '';
+        xlEl.innerHTML = '';
+
+        months.forEach(function (x) {
+          var posTotal = Math.max(0, x.total);
+          var posBase = Math.max(0, x.base);
+          var denom = posBase + x.asEarned;
+          var hPct = denom > 0 ? Math.max(6, (posTotal / maxVal) * 100) : 4;
+          var bPct = denom > 0 ? (posBase / denom) * 100 : 100;
+          var giPct = denom > 0 ? (x.gi / denom) * 100 : 0;
+          var grPct = denom > 0 ? (x.graded / denom) * 100 : 0;
+          var lvPct = denom > 0 ? (x.level / denom) * 100 : 0;
+          var rsPct = denom > 0 ? (x.resid / denom) * 100 : 0;
+
+          var col = document.createElement('div');
+          col.className = 'compound-bar-col' + ((x.m === 12 || x.m === 24) ? ' m12' : '');
+          var showTopVal = (x.m === 1 || x.m === 6 || x.m === 9 || x.m === 12 || x.m === 15 || x.m === 18 || x.m === 21 || x.m === 24);
+          col.innerHTML =
+            '<div class="compound-bar-val">' + (showTopVal ? ('$' + (Math.round(x.total / 100) / 10) + 'k') : '') + '</div>' +
+            '<div class="compound-bar-stack" style="height:' + hPct + '%">' +
+              '<div class="sw-base" style="width:100%;height:' + bPct + '%"></div>' +
+              '<div class="sw-gi" style="width:100%;height:' + giPct + '%"></div>' +
+              '<div class="sw-graded" style="width:100%;height:' + grPct + '%"></div>' +
+              '<div class="sw-level" style="width:100%;height:' + lvPct + '%"></div>' +
+              '<div class="sw-resid" style="width:100%;height:' + rsPct + '%"></div>' +
+            '</div>';
+
+          function showDetail() {
+            $('cp-readout').innerHTML =
+              '<strong>Month ' + x.m + ': ' + usd(x.total) + '/mo</strong> &mdash; Base: ' + usd(x.base) +
+              ' + GI: ' + usd(x.gi) + ' + Graded: ' + usd(x.graded) + ' + Level: ' + usd(x.level) +
+              (x.resid > 0 ? (' + 6% Residual: ' + usd(x.resid)) : '');
+          }
+          col.addEventListener('mouseenter', showDetail);
+          col.addEventListener('click', showDetail);
+          barsEl.appendChild(col);
+
+          var lbl = document.createElement('div');
+          lbl.className = (x.m === 12 || x.m === 24) ? 'm-hl' : '';
+          lbl.textContent = 'M' + x.m;
+          xlEl.appendChild(lbl);
+        });
+      }
+
+      function setSub(on) {
+        subOn = !!on;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-sub]'), function (btn) {
+          btn.classList.toggle('active', (btn.getAttribute('data-sub') === '1') === subOn);
+        });
+      }
+      function write(k, n) { $('in-' + k).value = n; }
+      keys.forEach(function (k) {
+        var el = $('in-' + k);
+        el.addEventListener('input', render);
+        el.addEventListener('change', function () { write(k, read()[k]); render(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-sub]'), function (btn) {
+        btn.addEventListener('click', function () { setSub(btn.getAttribute('data-sub') === '1'); render(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-cmode]'), function (btn) {
+        btn.addEventListener('click', function () {
+          chartMode = btn.getAttribute('data-cmode');
+          Array.prototype.forEach.call(document.querySelectorAll('[data-cmode]'), function (b) {
+            b.classList.toggle('active', b.getAttribute('data-cmode') === chartMode);
+          });
+          render();
+        });
+      });
+      $('calc-go').addEventListener('click', function () { var v = read(); keys.forEach(function (k) { write(k, v[k]); }); render(); });
+      $('calc-reset').addEventListener('click', function () { keys.forEach(function (k) { write(k, DEFAULTS[k]); }); setSub(false); render(); });
+      render();
+    })();
+  </script>
+</body>
+</html>
