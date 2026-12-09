@@ -189,6 +189,50 @@ body {
   transform: translateY(-1px);
 }
 
+/* Header phone + price CTA buttons */
+.nav-phone-btn,
+.nav-price-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-weight: 800;
+  padding: 10px 20px;
+  border-radius: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: var(--transition);
+}
+
+.nav-phone-btn {
+  color: var(--color-mint-text);
+  background-color: rgba(46, 229, 157, 0.14);
+  border: 2px solid var(--color-mint-green);
+}
+
+.nav-phone-btn:hover {
+  background-color: rgba(46, 229, 157, 0.26);
+  transform: translateY(-1px);
+}
+
+.nav-phone-icon {
+  flex-shrink: 0;
+}
+
+.nav-price-btn {
+  color: var(--color-mint-text);
+  background-color: var(--color-mint-green);
+  border: 2px solid var(--color-mint-green);
+  box-shadow: 0 4px 14px rgba(46, 229, 157, 0.4);
+}
+
+.nav-price-btn:hover {
+  background-color: var(--color-mint-green-hover);
+  border-color: var(--color-mint-green-hover);
+  transform: translateY(-1px);
+}
+
 /* ==========================================================================
    SITE HEADER: TRANSPARENT UNTIL HOVERED + FULL WHITE EXPANDED MENU (ALL PAGES)
    ========================================================================== */
@@ -2723,7 +2767,9 @@ body {
     letter-spacing: 0.14em;
   }
 
-  .nav-contact-btn {
+  .nav-contact-btn,
+  .nav-phone-btn,
+  .nav-price-btn {
     display: none !important;
   }
 
