@@ -96,6 +96,11 @@
     .compound-years-head { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
     .compound-yr-tag { text-align: center; font-size: .75rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 6px 10px; border-radius: 6px; background: var(--color-offwhite); color: var(--color-slate-teal-dark); border: 1px solid var(--color-card-border); }
     .compound-yr-tag.yr2 { background: rgba(46, 229, 157, .2); color: var(--color-mint-text); border-color: var(--color-mint-green); }
+    .compound-range-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .compound-range-label { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--color-slate-teal-dark); }
+    .compound-range-toggle { display: inline-flex; background: var(--color-offwhite); border: 1px solid var(--color-card-border); border-radius: 8px; padding: 3px; gap: 3px; }
+    .compound-range-btn { border: none; background: transparent; color: var(--color-slate-teal-dark); font-family: var(--font-sans); font-size: .78rem; font-weight: 800; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: var(--transition); }
+    .compound-range-btn.active { background: var(--color-mint-green); color: var(--color-mint-text); }
     .compound-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; align-items: end; height: 220px; padding: 18px 4px 0; border-bottom: 2px solid var(--color-card-border); position: relative; }
     .compound-bar-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; cursor: pointer; position: relative; }
     .compound-bar-val { font-size: .64rem; font-weight: 700; color: var(--color-slate-teal-dark); margin-bottom: 4px; white-space: nowrap; font-variant-numeric: tabular-nums; opacity: .85; }
@@ -141,6 +146,10 @@
       .compound-kpi { padding: 10px 12px; }
       .compound-kpi-val { font-size: 1.35rem; }
       .compound-bars { gap: 2px; height: 170px; }
+      .compound-years-head { gap: 4px; }
+      .compound-yr-tag { font-size: .62rem; padding: 5px 2px; min-width: 0; }
+      .compound-range-toggle { width: 100%; justify-content: space-between; }
+      .compound-range-btn { flex: 1; padding: 6px 4px; }
       .compound-bar-val { display: none; }
       .compound-xlabels { gap: 2px; font-size: .62rem; }
     }
@@ -365,8 +374,8 @@
         <div class="compound-card" id="compound-chart-card">
           <div class="compound-head">
             <div>
-              <h3>24-Month Compounding Income Trajectory (Year 1 vs. Year 2)</h3>
-              <p>How first-year as-earned commissions (Months 1&ndash;12) and 6% monthly residuals (Months 13&ndash;24) compound your monthly income</p>
+              <h3 id="cp-title">Year 1 Compounding Income Trajectory</h3>
+              <p id="cp-subtitle">How first-year as-earned commissions (Months 1&ndash;12) stack your monthly income</p>
             </div>
             <div class="compound-mode-toggle" role="group" aria-label="Chart display mode">
               <button type="button" class="compound-mode-btn active" data-cmode="net">Net Profit (After Leads)</button>
@@ -387,12 +396,12 @@
                 <div class="compound-kpi-sub" id="cp-boost">+$0/mo 1st-yr as-earned</div>
               </div>
               <div class="compound-kpi highlight">
-                <div class="compound-kpi-label">Month 24 Income (+6% Residual)</div>
+                <div class="compound-kpi-label" id="cp-k3-label">Year 1 Total (Mo 1&ndash;12)</div>
                 <div class="compound-kpi-val" id="cp-m24">$0/mo</div>
                 <div class="compound-kpi-sub" id="cp-resid-boost">+$0/mo 6% renewal residual</div>
               </div>
               <div class="compound-kpi highlight">
-                <div class="compound-kpi-label">Year 2 Total (Mo 13&ndash;24)</div>
+                <div class="compound-kpi-label" id="cp-k4-label">Avg. Monthly (Year 1)</div>
                 <div class="compound-kpi-val" id="cp-y2">$0</div>
                 <div class="compound-kpi-sub" id="cp-y2-diff">vs. $0 in Year 1</div>
               </div>
@@ -404,15 +413,22 @@
                 <span class="compound-legend-item"><span class="compound-swatch sw-gi"></span><span id="cp-leg-gi">GI As-Earned (Mo 1&ndash;12)</span></span>
                 <span class="compound-legend-item"><span class="compound-swatch sw-graded"></span><span id="cp-leg-graded">Graded Back-End (Mo 7&ndash;12)</span></span>
                 <span class="compound-legend-item"><span class="compound-swatch sw-level"></span><span id="cp-leg-level">Level Back-End (Mo 10&ndash;12)</span></span>
-                <span class="compound-legend-item"><span class="compound-swatch sw-resid"></span><span id="cp-leg-resid">6% Residual (Stacks Mo 13&ndash;24)</span></span>
+                <span class="compound-legend-item" id="cp-leg-resid-item"><span class="compound-swatch sw-resid"></span><span id="cp-leg-resid">6% Residual (Stacks Mo 13&ndash;24)</span></span>
               </div>
               <div class="compound-readout" id="cp-readout">Tap or hover any bar for monthly breakdown</div>
             </div>
 
-            <div class="compound-years-head">
-              <div class="compound-yr-tag">Year 1: 1st-Year As-Earned Stacking (Months 1&ndash;12)</div>
-              <div class="compound-yr-tag yr2">Year 2: Full 1st-Year Stack + 6% Monthly Residuals (Months 13&ndash;24)</div>
+            <div class="compound-range-bar">
+              <span class="compound-range-label">Projection Length</span>
+              <div class="compound-range-toggle" role="group" aria-label="Projection length">
+                <button type="button" class="compound-range-btn active" data-years="1">1 Yr</button>
+                <button type="button" class="compound-range-btn" data-years="2">2 Yr</button>
+                <button type="button" class="compound-range-btn" data-years="3">3 Yr</button>
+                <button type="button" class="compound-range-btn" data-years="4">4 Yr</button>
+                <button type="button" class="compound-range-btn" data-years="5">5 Yr</button>
+              </div>
             </div>
+            <div class="compound-years-head" id="cp-years-head"></div>
 
             <div class="compound-bars" id="cp-bars"></div>
             <div class="compound-xlabels" id="cp-xlabels"></div>
@@ -514,6 +530,7 @@
       var keys = Object.keys(DEFAULTS);
       var subOn = false;
       var chartMode = 'net'; // 'net' or 'gross'
+      var chartYears = 1;
 
       function clamp(k, n) { return Math.min(Math.max(n, LIMITS[k][0]), LIMITS[k][1]); }
       function read() {
@@ -617,7 +634,8 @@
         var baseMo = chartMode === 'net' ? (advanceGrossMo - expensesMo) : advanceGrossMo;
 
         var months = [];
-        for (var m = 1; m <= 24; m++) {
+        var totalMonths = chartYears * 12;
+        for (var m = 1; m <= totalMonths; m++) {
           var giEarned = Math.min(m, 12) * (giOnlyGrossMo / 12);
           var gradedDef = Math.max(0, Math.min(m - v.gradedAdv, 12 - v.gradedAdv)) * (gradedGrossMo / 12);
           var levelDef = Math.max(0, Math.min(m - v.adv, 12 - v.adv)) * (levelGrossMo / 12);
@@ -638,26 +656,64 @@
           });
         }
 
-        var m1 = months[0], m12 = months[11], m24 = months[23];
-        var y1Total = months.slice(0, 12).reduce(function (s, x) { return s + x.total; }, 0);
-        var y2Total = months.slice(12, 24).reduce(function (s, x) { return s + x.total; }, 0);
-        var yDiff = y2Total - y1Total;
+        var m1 = months[0], m12 = months[11], mLast = months[totalMonths - 1];
+        function yearTotal(y) { return months.slice((y - 1) * 12, y * 12).reduce(function (s, x) { return s + x.total; }, 0); }
+        var y1Total = yearTotal(1);
+        var yNTotal = yearTotal(chartYears);
+        var yDiff = yNTotal - y1Total;
         var yPct = y1Total > 0 ? Math.round((yDiff / y1Total) * 100) : 0;
 
+        // Header, titles & year tags
+        $('cp-title').textContent = chartYears === 1 ? 'Year 1 Compounding Income Trajectory' : chartYears + '-Year Compounding Income Trajectory';
+        $('cp-subtitle').innerHTML = chartYears === 1
+          ? 'How first-year as-earned commissions (Months 1&ndash;12) stack your monthly income'
+          : 'How first-year as-earned commissions (Months 1&ndash;12) and 6% monthly residuals (Months 13&ndash;' + totalMonths + ') compound your monthly income';
+        var yh = $('cp-years-head');
+        yh.style.gridTemplateColumns = 'repeat(' + chartYears + ', 1fr)';
+        var tags = '';
+        for (var y = 1; y <= chartYears; y++) {
+          var lbl;
+          if (chartYears <= 2) {
+            lbl = y === 1 ? 'Year 1: 1st-Year As-Earned Stacking (Months 1&ndash;12)' : 'Year 2: Full 1st-Year Stack + 6% Monthly Residuals (Months 13&ndash;24)';
+          } else {
+            lbl = 'Year ' + y;
+          }
+          tags += '<div class="compound-yr-tag' + (y > 1 ? ' yr2' : '') + '">' + lbl + '</div>';
+        }
+        yh.innerHTML = tags;
+
+        // KPIs
         $('cp-m1').textContent = usd(m1.total) + '/mo';
         $('cp-m12').textContent = usd(m12.total) + '/mo';
         $('cp-boost').textContent = '+' + usd(m12.asEarned) + '/mo 1st-yr as-earned';
-        $('cp-m24').textContent = usd(m24.total) + '/mo';
-        $('cp-resid-boost').textContent = '+' + usd(m24.resid) + '/mo 6% residual (12 cohorts)';
-        $('cp-y2').textContent = usd(y2Total);
-        $('cp-y2-diff').textContent = 'vs. ' + usd(y1Total) + ' Yr 1 (+' + usd(yDiff) + (yPct > 0 ? ' / +' + yPct + '%' : '') + ')';
+        if (chartYears === 1) {
+          $('cp-k3-label').innerHTML = 'Year 1 Total (Mo 1&ndash;12)';
+          $('cp-m24').textContent = usd(y1Total);
+          $('cp-resid-boost').textContent = 'Residuals start in Month 13';
+          $('cp-k4-label').textContent = 'Avg. Monthly (Year 1)';
+          $('cp-y2').textContent = usd(y1Total / 12) + '/mo';
+          $('cp-y2-diff').textContent = 'Expand to see Years 2\u20135';
+        } else {
+          $('cp-k3-label').textContent = 'Month ' + totalMonths + ' Income (+6% Residual)';
+          $('cp-m24').textContent = usd(mLast.total) + '/mo';
+          $('cp-resid-boost').textContent = '+' + usd(mLast.resid) + '/mo 6% residual (' + (totalMonths - 12) + ' cohorts)';
+          $('cp-k4-label').innerHTML = 'Year ' + chartYears + ' Total (Mo ' + (totalMonths - 11) + '&ndash;' + totalMonths + ')';
+          $('cp-y2').textContent = usd(yNTotal);
+          $('cp-y2-diff').textContent = 'vs. ' + usd(y1Total) + ' Yr 1 (+' + usd(yDiff) + (yPct > 0 ? ' / +' + yPct + '%' : '') + ')';
+        }
 
         $('cp-leg-base').textContent = (chartMode === 'net' ? 'Upfront Net (' : 'Upfront Advance (') + usd(baseMo) + '/mo)';
         $('cp-leg-gi').textContent = 'GI As-Earned (+' + usd(giOnlyGrossMo) + '/mo by Mo 12)';
         $('cp-leg-graded').textContent = 'Graded Back-End (+' + usd(gradedGrossMo * (12 - v.gradedAdv) / 12) + '/mo by Mo 12)';
         $('cp-leg-level').textContent = 'Level Back-End (+' + usd(levelGrossMo * (12 - v.adv) / 12) + '/mo by Mo 12)';
-        $('cp-leg-resid').textContent = '6% Residual (+' + usd(cohortResidualMo) + '/mo per cohort, +' + usd(m24.resid) + '/mo at Mo 24)';
-        $('cp-readout').innerHTML = 'Month 24: <strong>' + usd(m24.total) + '/mo</strong> (' + usd(m24.base) + ' base + ' + usd(m12.asEarned) + ' 1st-yr as-earned + ' + usd(m24.resid) + ' 6% residual)';
+        $('cp-leg-resid-item').style.display = chartYears === 1 ? 'none' : '';
+        $('cp-leg-resid').textContent = '6% Residual (+' + usd(cohortResidualMo) + '/mo per cohort, +' + usd(mLast.resid) + '/mo at Mo ' + totalMonths + ')';
+        $('cp-readout').innerHTML = 'Month ' + totalMonths + ': <strong>' + usd(mLast.total) + '/mo</strong> (' + usd(mLast.base) + ' base + ' + usd(m12.asEarned) + ' 1st-yr as-earned' + (mLast.resid > 0 ? ' + ' + usd(mLast.resid) + ' 6% residual' : '') + ')';
+
+        var cols = 'repeat(' + totalMonths + ', minmax(0, 1fr))';
+        var gap = totalMonths <= 24 ? '' : (totalMonths <= 36 ? '3px' : '2px');
+        barsEl.style.gridTemplateColumns = cols; barsEl.style.gap = gap;
+        xlEl.style.gridTemplateColumns = cols; xlEl.style.gap = gap;
 
         var maxVal = Math.max.apply(null, months.map(function (x) { return Math.max(0, x.total); })) * 1.12;
         if (maxVal <= 0) maxVal = 1;
@@ -677,8 +733,11 @@
           var rsPct = denom > 0 ? (x.resid / denom) * 100 : 0;
 
           var col = document.createElement('div');
-          col.className = 'compound-bar-col' + ((x.m === 12 || x.m === 24) ? ' m12' : '');
-          var showTopVal = (x.m === 1 || x.m === 6 || x.m === 9 || x.m === 12 || x.m === 15 || x.m === 18 || x.m === 21 || x.m === 24);
+          var yearEnd = x.m % 12 === 0;
+          col.className = 'compound-bar-col' + (yearEnd ? ' m12' : '');
+          var showTopVal = chartYears <= 2
+            ? (x.m === 1 || x.m % 3 === 0 && x.m >= 6)
+            : (x.m === 1 || yearEnd);
           col.innerHTML =
             '<div class="compound-bar-val">' + (showTopVal ? ('$' + (Math.round(x.total / 100) / 10) + 'k') : '') + '</div>' +
             '<div class="compound-bar-stack" style="height:' + hPct + '%">' +
@@ -700,8 +759,9 @@
           barsEl.appendChild(col);
 
           var lbl = document.createElement('div');
-          lbl.className = (x.m === 12 || x.m === 24) ? 'm-hl' : '';
-          lbl.textContent = 'M' + x.m;
+          lbl.className = yearEnd ? 'm-hl' : '';
+          var showLbl = chartYears <= 2 || yearEnd || (chartYears === 3 && x.m % 6 === 0) || x.m === 1;
+          lbl.textContent = showLbl ? 'M' + x.m : '';
           xlEl.appendChild(lbl);
         });
       }
@@ -726,6 +786,15 @@
           chartMode = btn.getAttribute('data-cmode');
           Array.prototype.forEach.call(document.querySelectorAll('[data-cmode]'), function (b) {
             b.classList.toggle('active', b.getAttribute('data-cmode') === chartMode);
+          });
+          render();
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-years]'), function (btn) {
+        btn.addEventListener('click', function () {
+          chartYears = parseInt(btn.getAttribute('data-years'), 10) || 1;
+          Array.prototype.forEach.call(document.querySelectorAll('[data-years]'), function (b) {
+            b.classList.toggle('active', b === btn);
           });
           render();
         });
