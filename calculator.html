@@ -339,8 +339,8 @@
             <div class="calc-row calc-row-fixed"><span class="calc-label">Year 2+ residual<small>Fixed, avg. 6% of monthly premium after month 12</small></span>
               <div class="calc-fixed">6%</div></div>
 
-            <div class="calc-row calc-row-fixed"><span class="calc-label">Working days / month<small>Fixed, avg. 22 working days per month</small></span>
-              <div class="calc-fixed">22 days</div></div>
+            <div class="calc-row"><label for="in-days">Days worked / month<small>Your avg. days worked (1–30). Default 22</small></label>
+              <div class="calc-field"><input id="in-days" type="number" inputmode="numeric" min="1" max="30" step="1" value="22"></div></div>
 
             </div>
 
@@ -353,7 +353,7 @@
           <div class="calc-card">
             <table class="calc-table">
               <thead>
-                <tr><th scope="col"></th><th scope="col">Daily</th><th scope="col">Monthly (22d)</th><th scope="col">Annual</th></tr>
+                <tr><th scope="col"></th><th scope="col">Daily</th><th scope="col" id="calc-month-th">Monthly (22d)</th><th scope="col">Annual</th></tr>
               </thead>
               <tbody id="calc-body"></tbody>
             </table>
@@ -434,7 +434,7 @@
           </div>
         </div>
 
-        <p class="calc-disclaimer">For illustration only. This is not a guarantee or promise of income. Your results depend on your close rate, premium, placement rate, policy mix, carrier rules and effort. Advanced commissions can be charged back if a policy lapses within the carrier's chargeback period. Figures are based on an average of 22 working days per month (264 working days per year) and exclude taxes and other business expenses.</p>
+        <p class="calc-disclaimer">For illustration only. This is not a guarantee or promise of income. Your results depend on your close rate, premium, placement rate, policy mix, carrier rules and effort. Advanced commissions can be charged back if a policy lapses within the carrier's chargeback period. Figures are based on the number of days worked per month you enter (default: 22 working days per month) and exclude taxes and other business expenses.</p>
       </div>
     </section>
   </main>
@@ -507,10 +507,10 @@
       var body = $('calc-body');
       if (!body) return;
 
-      var DAYS = 22, MEMBERSHIP = 299;
-      var DEFAULTS = { cpl: 14, lpd: 10, close: 8, spouse: 15, premium: 1000, place: 75, gi: 15, comm: 100 };
+      var MEMBERSHIP = 299;
+      var DEFAULTS = { cpl: 14, lpd: 10, close: 8, spouse: 15, premium: 1000, place: 75, gi: 15, comm: 100, days: 22 };
       var FIXED = { gicomm: 65, adv: 9, gradedAdv: 6, residual: 6 };  // level 9-mo advance, graded 6-mo advance, GI as-earned, 6% residual after mo 12
-      var LIMITS = { cpl: [0, 1000], lpd: [0, 40], close: [0, 100], spouse: [0, 100], premium: [0, 100000], place: [0, 100], gi: [0, 100], comm: [0, 200] };
+      var LIMITS = { cpl: [0, 1000], lpd: [0, 40], close: [0, 100], spouse: [0, 100], premium: [0, 100000], place: [0, 100], gi: [0, 100], comm: [0, 200], days: [1, 30] };
       var keys = Object.keys(DEFAULTS);
       var subOn = false;
       var chartMode = 'net'; // 'net' or 'gross'
@@ -526,6 +526,7 @@
         v.adv = FIXED.adv;
         v.gradedAdv = FIXED.gradedAdv;
         v.residual = FIXED.residual;
+        v.days = Math.round(v.days);
         v.sub = subOn;
         return v;
       }
@@ -545,7 +546,7 @@
         var advance = (levelGross * v.adv / 12) + (gradedGross * v.gradedAdv / 12);
         var residual = inForce * (v.residual / 100);
         var leadCost = lpd * v.cpl;
-        var member = v.sub ? (MEMBERSHIP / DAYS) : 0;
+        var member = v.sub ? (MEMBERSHIP / v.days) : 0;
         return { leadCost: leadCost, member: member, leads: lpd, unique: unique, spouse: spouse, sales: sales, sold: sold,
                  inForce: inForce, gross: gross, totalNet: gross - leadCost - member, advance: advance,
                  net: advance - leadCost - member, receivable: gross - advance, residual: residual };
@@ -586,13 +587,14 @@
           return '<tr' + (r[4] ? ' class="' + r[4] + '"' : '') + '><th scope="row">' + r[1] +
             (note ? '<small>' + note + '</small>' : '') + '</th>' +
             '<td>' + fmt(r[3], val) + '</td>' +
-            '<td>' + fmt(r[3], val * DAYS) + '</td>' +
-            '<td>' + fmt(r[3], val * DAYS * 12) + '</td></tr>';
+            '<td>' + fmt(r[3], val * v.days) + '</td>' +
+            '<td>' + fmt(r[3], val * v.days * 12) + '</td></tr>';
         }).join('');
 
         var b = blended(v);
         $('calc-foot').innerHTML = '<strong>Blended commission: ' + (Math.round(b * 10) / 10) + '%</strong> (' +
-          (100 - v.gi) + '% level at ' + v.comm + '% with ' + v.adv + '-mo advance, ' + (v.gi / 2) + '% graded at ' + v.gicomm + '% with ' + v.gradedAdv + '-mo advance, and ' + (v.gi / 2) + '% GI at ' + v.gicomm + '% as-earned). Based on an avg. of <strong>' + DAYS + ' working days/month</strong>.';
+          (100 - v.gi) + '% level at ' + v.comm + '% with ' + v.adv + '-mo advance, ' + (v.gi / 2) + '% graded at ' + v.gicomm + '% with ' + v.gradedAdv + '-mo advance, and ' + (v.gi / 2) + '% GI at ' + v.gicomm + '% as-earned). Based on an avg. of <strong>' + v.days + ' days worked/month</strong>.';
+        $('calc-month-th').textContent = 'Monthly (' + v.days + 'd)';
 
         renderChart(v, d);
       }
@@ -602,7 +604,7 @@
         var xlEl = $('cp-xlabels');
         if (!barsEl || !xlEl) return;
 
-        var inForceMo = d.inForce * DAYS; // Annual premium placed per monthly cohort
+        var inForceMo = d.inForce * v.days; // Annual premium placed per monthly cohort
         var cohortMonthlyPremium = inForceMo / 12; // Monthly premium collected per monthly cohort
         var cohortResidualMo = cohortMonthlyPremium * (v.residual / 100); // 7% monthly as-earned per cohort past 12 months
 
@@ -611,7 +613,7 @@
         var gradedGrossMo = giTotalGrossMo * 0.5;
         var giOnlyGrossMo = giTotalGrossMo * 0.5;
         var advanceGrossMo = (levelGrossMo * v.adv / 12) + (gradedGrossMo * v.gradedAdv / 12);
-        var expensesMo = (d.leadCost + d.member) * DAYS;
+        var expensesMo = (d.leadCost + d.member) * v.days;
         var baseMo = chartMode === 'net' ? (advanceGrossMo - expensesMo) : advanceGrossMo;
 
         var months = [];
