@@ -62,6 +62,20 @@
     .modal iframe { flex: 1; border: 0; width: 100%; }
     @media (max-width: 520px) { .modal { padding: 0; } .modal-box { height: 100%; border-radius: 0; } }
     .carrier-logo { display: block; height: 44px; max-width: 170px; object-fit: contain; object-position: left center; margin-bottom: 8px; }
+    .timeline { list-style: none; margin: 18px 0 22px; padding: 0 0 18px; border-bottom: 1px solid var(--mist); }
+    .timeline li { position: relative; padding: 0 0 18px 38px; color: var(--slate); }
+    .timeline li:last-child { padding-bottom: 0; }
+    .timeline li::before { content: ''; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c9d6da; background: #fff; box-sizing: border-box; }
+    .timeline li::after { content: ''; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; background: #c9d6da; }
+    .timeline li:last-child::after { display: none; }
+    .timeline .t-title { display: block; font-weight: 700; font-size: 16px; line-height: 22px; }
+    .timeline .t-sub { display: block; font-size: 14px; }
+    .timeline li.done { color: var(--ink); }
+    .timeline li.done::before { background: var(--ink); border-color: var(--ink); content: '✓'; color: #fff; font-size: 13px; font-weight: 700; text-align: center; line-height: 18px; }
+    .timeline li.done::after { background: var(--ink); }
+    .timeline li.current { color: var(--ink); }
+    .timeline li.current::before { border-color: var(--ink); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 11px var(--mint); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .card-actions .doc-btn { margin-top: 0; }
     #proof { display: none; }
@@ -412,6 +426,25 @@
           cards(previous) + '</div>';
       }
 
+      // Progress timeline from the CRM status: 300 sent for signature, 320 submitted,
+      // 340 approved, 360 issued (counts as approved), 400 in force. Hidden for declined / payment issue.
+      function timeline(code) {
+        var reached = { 300: 0, 320: 1, 340: 2, 360: 2, 400: 4 }[code];
+        if (reached === undefined) return '';
+        var steps = [
+          ['Application completed', 'Signed and submitted to the carrier', 'Waiting for your signature'],
+          ['Approved', 'The carrier approved your application', 'The carrier is reviewing your application'],
+          ['In force', 'Your coverage is active', 'Coverage starts once your first payment drafts'],
+          ['Policy packet mailed', 'Watch your mailbox for your policy documents', '']
+        ];
+        return '<ol class="timeline" aria-label="Policy progress">' + steps.map(function (s, n) {
+          var state = n < reached ? 'done' : (n === reached ? 'current' : '');
+          var sub = state === 'done' ? s[1] : (state === 'current' ? s[2] : '');
+          return '<li class="' + state + '"><span class="t-title">' + s[0] + (state === 'done' ? '<span class="sr-only"> (done)</span>' : '') + '</span>' +
+            (sub ? '<span class="t-sub">' + sub + '</span>' : '') + '</li>';
+        }).join('') + '</ol>';
+      }
+
       function policyCard(p, i) {
           var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
           return '<article class="policy">' +
@@ -420,6 +453,7 @@
             '<div class="carrier">' + esc(p.carrier || 'Your policy') + '</div>' +
             (p.policyType ? '<div class="ptype">' + esc(p.policyType) + '</div>' : '') + '</div>' +
             '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
+            timeline(p.statusCode) +
             '<dl>' +
             '<div><dt>Coverage amount</dt><dd>' + dollars(p.coverageAmount) + '</dd></div>' +
             '<div><dt>Product</dt><dd>' + esc(p.productName || '—') + '</dd></div>' +
