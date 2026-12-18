@@ -209,11 +209,14 @@
               <select id="ben-action"><option value="replace">Replace my current beneficiary</option><option value="add">Add another beneficiary</option></select>
               <label for="ben-role">Beneficiary type</label>
               <select id="ben-role"><option value="primary">Primary</option><option value="contingent">Contingent (backup)</option></select>
-              <label for="ben-name">Beneficiary's full name</label><input id="ben-name" autocomplete="off">
+              <div class="row2">
+                <div><label for="ben-first">Beneficiary's first name</label><input id="ben-first" autocomplete="off"></div>
+                <div><label for="ben-last">Last name</label><input id="ben-last" autocomplete="off"></div>
+              </div>
               <label for="ben-rel">Relationship to you</label><input id="ben-rel" placeholder="e.g. Daughter, Spouse">
               <div class="row2">
-                <div><label for="ben-dob">Their date of birth (optional)</label><input id="ben-dob" placeholder="MM/DD/YYYY" inputmode="numeric"></div>
-                <div><label for="ben-share">Share % (optional)</label><input id="ben-share" inputmode="numeric" maxlength="3" placeholder="100"></div>
+                <div><label for="ben-dob">Their date of birth</label><input id="ben-dob" placeholder="MM/DD/YYYY" inputmode="numeric" maxlength="10"></div>
+                <div><label for="ben-share">Share %</label><input id="ben-share" inputmode="numeric" maxlength="3" placeholder="100"></div>
               </div>
               <p class="hint">Most carriers need your signature on a change form. We'll send it to you.</p>
             </div>
@@ -257,7 +260,7 @@
             </div>
 
             <div class="row2">
-              <div><label for="req-phone">Best phone number</label><input id="req-phone" type="tel" autocomplete="tel"></div>
+              <div><label for="req-phone">Best phone number<span class="req-only-ben"> (required)</span></label><input id="req-phone" type="tel" autocomplete="tel"></div>
               <div><label for="req-time">Best time to call</label>
                 <select id="req-time"><option value="">Any time</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
             </div>
@@ -493,6 +496,7 @@
         reqType = t;
         document.querySelectorAll('#req-tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-req') === t ? 'true' : 'false'); });
         document.querySelectorAll('.req-section').forEach(function (sec) { sec.hidden = sec.getAttribute('data-section') !== t; });
+        document.querySelectorAll('.req-only-ben').forEach(function (el) { el.hidden = t !== 'beneficiary'; });
         document.querySelectorAll('.req-field').forEach(function (f) { f.hidden = f.getAttribute('data-for').split(' ').indexOf(t) < 0; });
         setError('req-error');
       }
@@ -524,6 +528,10 @@
       $('req-done-close').addEventListener('click', closeReq);
       $('req-modal').addEventListener('click', function (e) { if (e.target === $('req-modal')) closeReq(); });
       $('req-tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) setReqType(b.getAttribute('data-req')); });
+      $('ben-dob').addEventListener('input', function (e) {
+        var d = e.target.value.replace(/\D/g, '').slice(0, 8);
+        e.target.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+      });
       $('cov-for').addEventListener('change', function () { $('cov-family').hidden = this.value !== 'family'; });
       ['pay-routing', 'pay-account', 'pay-account2', 'pay-day', 'ben-share'].forEach(function (id) {
         $(id).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
@@ -536,8 +544,13 @@
         var body = { session: session, type: reqType, phone: v('req-phone'), bestTime: v('req-time'), notes: v('req-notes') };
         if (reqType === 'beneficiary' || reqType === 'payment') body.policyId = v('req-policy');
         if (reqType === 'beneficiary') {
-          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), name: v('ben-name'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
-          if (!body.name || !body.relationship) return setError('req-error', "Please enter the beneficiary's full name and relationship to you.");
+          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), firstName: v('ben-first'), lastName: v('ben-last'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
+          if (!body.firstName || !body.lastName) return setError('req-error', "Please enter the beneficiary's first and last name.");
+          if (!body.relationship) return setError('req-error', 'Please enter their relationship to you.');
+          if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(body.dob)) return setError('req-error', "Please enter the beneficiary's date of birth as MM/DD/YYYY.");
+          var sh = parseInt(body.share, 10);
+          if (!(sh >= 1 && sh <= 100)) return setError('req-error', 'Please enter a share between 1 and 100%.');
+          if (body.phone.replace(/\D/g, '').length < 10) return setError('req-error', 'Please enter the best phone number to reach you.');
         } else if (reqType === 'address') {
           Object.assign(body, { street: v('addr-street'), city: v('addr-city'), state: v('addr-state'), zip: v('addr-zip'), email: v('addr-email') });
           if (!body.street || !body.city || !body.state || body.zip.replace(/\D/g, '').length < 5) return setError('req-error', 'Please enter your full new address.');
