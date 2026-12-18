@@ -22,6 +22,15 @@ const MAX_REQUESTS_PER_HOUR = 10;
 
 const clean = (v, max = 200) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const digits = (v) => String(v || '').replace(/\D/g, '');
+// MM/DD/YYYY, a real date, not in the future. Returns the normalized string or null.
+function parseDob(v) {
+  const m = String(v || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if (!m) return null;
+  const [mo, d, y] = [+m[1], +m[2], +m[3]];
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getMonth() !== mo - 1 || dt.getDate() !== d || y < 1900 || dt > new Date()) return null;
+  return `${String(mo).padStart(2, '0')}/${String(d).padStart(2, '0')}/${y}`;
+}
 const mask = (v) => (v ? `••••${String(v).slice(-4)}` : '');
 
 function validRouting(r) {
@@ -98,14 +107,18 @@ exports.handler = async (event) => {
     let storedPaymentId = null;
 
     if (type === 'beneficiary') {
+      // Required: first & last name, relationship, date of birth, share %, best phone.
       const role = b.role === 'contingent' ? 'Contingent' : 'Primary';
-      const name = clean(b.name, 100);
+      const first = clean(b.firstName, 60), last = clean(b.lastName, 60);
       const rel = clean(b.relationship, 50);
-      if (!name || !rel) return json(400, { error: "Please enter the beneficiary's full name and relationship to you." });
-      const share = digits(b.share).slice(0, 3);
-      lines.push(`${role} beneficiary: ${name}`, `Relationship: ${rel}`);
-      if (clean(b.dob, 20)) lines.push(`Beneficiary date of birth: ${clean(b.dob, 20)}`);
-      if (share) lines.push(`Share: ${share}%`);
+      const dob = parseDob(b.dob);
+      const share = Number(digits(b.share).slice(0, 3));
+      if (!first || !last) return json(400, { error: "Please enter the beneficiary's first and last name." });
+      if (!rel) return json(400, { error: 'Please enter their relationship to you.' });
+      if (!dob) return json(400, { error: "Please enter the beneficiary's date of birth as MM/DD/YYYY." });
+      if (!(share >= 1 && share <= 100)) return json(400, { error: 'Please enter a share between 1 and 100%.' });
+      if (digits(contactPhone).length < 10) return json(400, { error: 'Please enter the best phone number to reach you (10 digits).' });
+      lines.push(`${role} beneficiary: ${first} ${last}`, `Relationship: ${rel}`, `Beneficiary date of birth: ${dob}`, `Share: ${share}%`);
       if (clean(b.action, 20) === 'add') lines.push('Action: ADD this beneficiary'); else lines.push('Action: REPLACE current beneficiary');
     } else if (type === 'address') {
       const street = clean(b.street, 120), city = clean(b.city, 60), state = clean(b.state, 30), zip = digits(b.zip).slice(0, 9);
@@ -182,4 +195,4 @@ exports.handler = async (event) => {
   }
 };
 
-exports._test = { validRouting };
+exports._test = { validRouting, parseDob };

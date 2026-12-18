@@ -62,6 +62,20 @@
     .modal iframe { flex: 1; border: 0; width: 100%; }
     @media (max-width: 520px) { .modal { padding: 0; } .modal-box { height: 100%; border-radius: 0; } }
     .carrier-logo { display: block; height: 44px; max-width: 170px; object-fit: contain; object-position: left center; margin-bottom: 8px; }
+    .timeline { list-style: none; margin: 18px 0 22px; padding: 0 0 18px; border-bottom: 1px solid var(--mist); }
+    .timeline li { position: relative; padding: 0 0 18px 38px; color: var(--slate); }
+    .timeline li:last-child { padding-bottom: 0; }
+    .timeline li::before { content: ''; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #c9d6da; background: #fff; box-sizing: border-box; }
+    .timeline li::after { content: ''; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 2px; background: #c9d6da; }
+    .timeline li:last-child::after { display: none; }
+    .timeline .t-title { display: block; font-weight: 700; font-size: 16px; line-height: 22px; }
+    .timeline .t-sub { display: block; font-size: 14px; }
+    .timeline li.done { color: var(--ink); }
+    .timeline li.done::before { background: var(--ink); border-color: var(--ink); content: '✓'; color: #fff; font-size: 13px; font-weight: 700; text-align: center; line-height: 18px; }
+    .timeline li.done::after { background: var(--ink); }
+    .timeline li.current { color: var(--ink); }
+    .timeline li.current::before { border-color: var(--ink); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 11px var(--mint); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .card-actions .doc-btn { margin-top: 0; }
     #proof { display: none; }
@@ -209,11 +223,14 @@
               <select id="ben-action"><option value="replace">Replace my current beneficiary</option><option value="add">Add another beneficiary</option></select>
               <label for="ben-role">Beneficiary type</label>
               <select id="ben-role"><option value="primary">Primary</option><option value="contingent">Contingent (backup)</option></select>
-              <label for="ben-name">Beneficiary's full name</label><input id="ben-name" autocomplete="off">
+              <div class="row2">
+                <div><label for="ben-first">Beneficiary's first name</label><input id="ben-first" autocomplete="off"></div>
+                <div><label for="ben-last">Last name</label><input id="ben-last" autocomplete="off"></div>
+              </div>
               <label for="ben-rel">Relationship to you</label><input id="ben-rel" placeholder="e.g. Daughter, Spouse">
               <div class="row2">
-                <div><label for="ben-dob">Their date of birth (optional)</label><input id="ben-dob" placeholder="MM/DD/YYYY" inputmode="numeric"></div>
-                <div><label for="ben-share">Share % (optional)</label><input id="ben-share" inputmode="numeric" maxlength="3" placeholder="100"></div>
+                <div><label for="ben-dob">Their date of birth</label><input id="ben-dob" placeholder="MM/DD/YYYY" inputmode="numeric" maxlength="10"></div>
+                <div><label for="ben-share">Share %</label><input id="ben-share" inputmode="numeric" maxlength="3" placeholder="100"></div>
               </div>
               <p class="hint">Most carriers need your signature on a change form. We'll send it to you.</p>
             </div>
@@ -257,7 +274,7 @@
             </div>
 
             <div class="row2">
-              <div><label for="req-phone">Best phone number</label><input id="req-phone" type="tel" autocomplete="tel"></div>
+              <div><label for="req-phone">Best phone number<span class="req-only-ben"> (required)</span></label><input id="req-phone" type="tel" autocomplete="tel"></div>
               <div><label for="req-time">Best time to call</label>
                 <select id="req-time"><option value="">Any time</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
             </div>
@@ -409,6 +426,25 @@
           cards(previous) + '</div>';
       }
 
+      // Progress timeline from the CRM status: 300 sent for signature, 320 submitted,
+      // 340 approved, 360 issued (counts as approved), 400 in force. Hidden for declined / payment issue.
+      function timeline(code) {
+        var reached = { 300: 0, 320: 1, 340: 2, 360: 2, 400: 4 }[code];
+        if (reached === undefined) return '';
+        var steps = [
+          ['Application completed', 'Signed and submitted to the carrier', 'Waiting for your signature'],
+          ['Approved', 'The carrier approved your application', 'The carrier is reviewing your application'],
+          ['In force', 'Your coverage is active', 'Coverage starts once your first payment drafts'],
+          ['Policy packet mailed', 'Watch your mailbox for your policy documents', '']
+        ];
+        return '<ol class="timeline" aria-label="Policy progress">' + steps.map(function (s, n) {
+          var state = n < reached ? 'done' : (n === reached ? 'current' : '');
+          var sub = state === 'done' ? s[1] : (state === 'current' ? s[2] : '');
+          return '<li class="' + state + '"><span class="t-title">' + s[0] + (state === 'done' ? '<span class="sr-only"> (done)</span>' : '') + '</span>' +
+            (sub ? '<span class="t-sub">' + sub + '</span>' : '') + '</li>';
+        }).join('') + '</ol>';
+      }
+
       function policyCard(p, i) {
           var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
           return '<article class="policy">' +
@@ -417,6 +453,7 @@
             '<div class="carrier">' + esc(p.carrier || 'Your policy') + '</div>' +
             (p.policyType ? '<div class="ptype">' + esc(p.policyType) + '</div>' : '') + '</div>' +
             '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
+            timeline(p.statusCode) +
             '<dl>' +
             '<div><dt>Coverage amount</dt><dd>' + dollars(p.coverageAmount) + '</dd></div>' +
             '<div><dt>Product</dt><dd>' + esc(p.productName || '—') + '</dd></div>' +
@@ -493,6 +530,7 @@
         reqType = t;
         document.querySelectorAll('#req-tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-req') === t ? 'true' : 'false'); });
         document.querySelectorAll('.req-section').forEach(function (sec) { sec.hidden = sec.getAttribute('data-section') !== t; });
+        document.querySelectorAll('.req-only-ben').forEach(function (el) { el.hidden = t !== 'beneficiary'; });
         document.querySelectorAll('.req-field').forEach(function (f) { f.hidden = f.getAttribute('data-for').split(' ').indexOf(t) < 0; });
         setError('req-error');
       }
@@ -524,6 +562,10 @@
       $('req-done-close').addEventListener('click', closeReq);
       $('req-modal').addEventListener('click', function (e) { if (e.target === $('req-modal')) closeReq(); });
       $('req-tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) setReqType(b.getAttribute('data-req')); });
+      $('ben-dob').addEventListener('input', function (e) {
+        var d = e.target.value.replace(/\D/g, '').slice(0, 8);
+        e.target.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+      });
       $('cov-for').addEventListener('change', function () { $('cov-family').hidden = this.value !== 'family'; });
       ['pay-routing', 'pay-account', 'pay-account2', 'pay-day', 'ben-share'].forEach(function (id) {
         $(id).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
@@ -536,8 +578,13 @@
         var body = { session: session, type: reqType, phone: v('req-phone'), bestTime: v('req-time'), notes: v('req-notes') };
         if (reqType === 'beneficiary' || reqType === 'payment') body.policyId = v('req-policy');
         if (reqType === 'beneficiary') {
-          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), name: v('ben-name'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
-          if (!body.name || !body.relationship) return setError('req-error', "Please enter the beneficiary's full name and relationship to you.");
+          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), firstName: v('ben-first'), lastName: v('ben-last'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
+          if (!body.firstName || !body.lastName) return setError('req-error', "Please enter the beneficiary's first and last name.");
+          if (!body.relationship) return setError('req-error', 'Please enter their relationship to you.');
+          if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(body.dob)) return setError('req-error', "Please enter the beneficiary's date of birth as MM/DD/YYYY.");
+          var sh = parseInt(body.share, 10);
+          if (!(sh >= 1 && sh <= 100)) return setError('req-error', 'Please enter a share between 1 and 100%.');
+          if (body.phone.replace(/\D/g, '').length < 10) return setError('req-error', 'Please enter the best phone number to reach you.');
         } else if (reqType === 'address') {
           Object.assign(body, { street: v('addr-street'), city: v('addr-city'), state: v('addr-state'), zip: v('addr-zip'), email: v('addr-email') });
           if (!body.street || !body.city || !body.state || body.zip.replace(/\D/g, '').length < 5) return setError('req-error', 'Please enter your full new address.');
