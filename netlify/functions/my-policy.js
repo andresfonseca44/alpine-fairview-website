@@ -201,7 +201,9 @@ function toClientPolicies(leads, carriers) {
         policyNumber: p.policy_number || null,
         carrier: carriers[p.carrier_id] || null,
         policyType: p.policy_type_name || null,
-        annualPremium: typeof p.annual_premium === 'number' ? p.annual_premium : null,
+        // Mode "10" is monthly in the CRM (every client policy today). Otherwise fall back to annual / 12.
+        monthlyPremium: String(p.mode) === '10' && typeof p.modal_premium === 'number' ? p.modal_premium
+          : (typeof p.annual_premium === 'number' ? Math.round((p.annual_premium / 12) * 100) / 100 : null),
         submittedDate: p.sale_made_date ? p.sale_made_date.slice(0, 10) : null, // YYYY-MM-DD
         policyDate: p.policy_date || null,                                      // MM/DD/YYYY
         status: label,
