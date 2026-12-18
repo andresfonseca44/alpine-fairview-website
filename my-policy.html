@@ -83,6 +83,17 @@
     .proof td { font-weight: 600; }
     .proof .fine { margin-top: 26px; font-size: 9.5pt; color: #5B6B6E; line-height: 1.5; }
     .proof .contact { margin-top: 18px; font-size: 11pt; }
+    .agent { display: flex; gap: 20px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-top: 18px; }
+    .agent img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+    .agent-label { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    .agent-name { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+    .agent-title { color: var(--muted); font-size: 16px; margin-bottom: 10px; }
+    .agent-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+    .agent-links a { color: var(--ink); font-weight: 700; text-decoration: none; font-size: 17px; }
+    .agent-links a:hover { text-decoration: underline; }
+    @media (max-width: 520px) { .agent { flex-direction: column; text-align: center; } .agent-links { justify-content: center; flex-direction: column; } }
+    .proof .agent-box { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 14px; border: 1px solid #D6E2E6; border-radius: 10px; }
+    .proof .agent-box img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -120,7 +131,18 @@
       <h1 id="hello">Your policy</h1>
       <p class="lead" id="results-lead">Here are the details of your coverage.</p>
       <div class="policies" id="policies"></div>
-      <p class="note">Questions about your policy? Call us at <a href="tel:7738000116">773-800-0116</a>.</p>
+      <div class="agent">
+        <img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca" width="96" height="96">
+        <div>
+          <div class="agent-label">Your agent</div>
+          <div class="agent-name">Andres Fonseca</div>
+          <div class="agent-title">Broker Manager, Alpine Fairview</div>
+          <div class="agent-links">
+            <a href="tel:7738000116">📞 773-800-0116</a>
+            <a href="mailto:andres@alpinefairview.com">✉️ andres@alpinefairview.com</a>
+          </div>
+        </div>
+      </div>
       <button type="button" class="link" id="signout">Sign out</button>
     </section>
 
@@ -243,7 +265,7 @@
             '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
             '<dl>' +
             '<div><dt>Policy number</dt><dd>' + esc(p.policyNumber || 'Pending from carrier') + '</dd></div>' +
-            '<div><dt>Annual premium</dt><dd>' + money(p.annualPremium) + '</dd></div>' +
+            '<div><dt>Monthly payment</dt><dd>' + money(p.monthlyPremium) + '</dd></div>' +
             '<div><dt>Submitted</dt><dd>' + date(p.submittedDate) + '</dd></div>' +
             '<div><dt>Policy date</dt><dd>' + date(p.policyDate) + '</dd></div>' +
             '</dl>' +
@@ -305,11 +327,12 @@
           (p.policyType ? row('Policy type', esc(p.policyType)) : '') +
           row('Policy number', esc(p.policyNumber || 'Pending from carrier')) +
           row('Policy status', esc(p.status)) +
-          row('Annual premium', money(p.annualPremium)) +
+          row('Monthly payment', money(p.monthlyPremium)) +
           row('Submitted', date(p.submittedDate)) +
           row('Policy date', date(p.policyDate)) +
           '</table>' +
-          '<p class="contact"><strong>Questions?</strong> Call Alpine Fairview at 773-800-0116 or visit alpinefairview.com.</p>' +
+          '<div class="agent-box"><img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca">' +
+          '<div><strong>Your agent: Andres Fonseca</strong>, Broker Manager<br>773-800-0116 &middot; andres@alpinefairview.com &middot; alpinefairview.com</div></div>' +
           '<p class="fine">This summary is provided by Alpine Fairview Insurance Group as a courtesy, based on our records as of the date above. ' +
           'It is not an insurance contract and does not change any terms of your coverage. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
           ' are the official record of your coverage.</p>';
