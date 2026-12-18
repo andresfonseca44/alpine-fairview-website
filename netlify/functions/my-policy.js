@@ -219,7 +219,7 @@ function toClientPolicies(leads, carriers, products = {}) {
         monthlyPremium: String(p.mode) === '10' && typeof p.modal_premium === 'number' ? p.modal_premium
           : (typeof p.annual_premium === 'number' ? Math.round((p.annual_premium / 12) * 100) / 100 : null),
         submittedDate: p.sale_made_date ? p.sale_made_date.slice(0, 10) : null, // YYYY-MM-DD
-        policyDate: p.policy_date || null,                                      // MM/DD/YYYY
+        policyStartDate: p.premium_draft_date || null,                          // MM/DD/YYYY (CRM premium draft date)
         status: label,
         statusCode: p.status
       });
