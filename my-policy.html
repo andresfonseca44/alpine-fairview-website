@@ -99,6 +99,12 @@
     .share-opts { display: flex; flex-wrap: wrap; gap: 10px; }
     .share-opts .doc-btn { margin-top: 0; text-decoration: none; border-radius: 10px; font-weight: 700; }
     .share-done { color: #0B5A3A; font-weight: 600; margin: 12px 0 0 !important; }
+    .tabs { display: flex; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 5px; }
+    .tab { flex: 1; width: auto; padding: 12px 10px; border-radius: 9px; background: transparent; color: var(--muted); font-size: 16px; }
+    .tab[aria-selected="true"] { background: var(--ink); color: #fff; }
+    .tab-panel { display: grid; gap: 18px; }
+    .tab-note { margin: 0; color: var(--muted); font-size: 16px; }
+    .tab-note a { color: var(--ink); font-weight: 700; }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -184,6 +190,7 @@
         'Royal Neighbors': '/carriers/royal_neighbors.png'
       };
       var lastData = null;
+      var PREVIOUS = { 60: true, 380: true }; // Lapsed / NSF, Declined
       var BROCHURES = {
         'Aflac': '132wpxQ3w3CHT-pMb3GhP0nprIMcPip_r',
         'AIG': '1JYhzqTn8wWQYPQ6_qHWE5NKxY7N-D6NK',
@@ -254,14 +261,35 @@
         lastData = data;
         $('hello').textContent = data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy';
         var list = data.policies || [];
-        $('results-lead').textContent = list.length
-          ? (list.length === 1 ? 'Here are the details of your policy.' : 'You have ' + list.length + ' policies with us.')
-          : '';
         if (!list.length) {
+          $('results-lead').textContent = '';
           $('policies').innerHTML = '<div class="policy">We couldn’t find policy details to show yet. Please call us at <a href="tel:7738000116">773-800-0116</a> and we’ll help.</div>';
           return;
         }
-        $('policies').innerHTML = list.map(function (p, i) {
+        // Current = in force or still in progress. Previous = lapsed or declined.
+        var current = [], previous = [];
+        list.forEach(function (p, i) { (PREVIOUS[p.statusCode] ? previous : current).push(i); });
+        var cards = function (idx) { return idx.map(function (i) { return policyCard(list[i], i); }).join(''); };
+
+        if (!current.length || !previous.length) {
+          // Only one kind: no tabs needed.
+          $('results-lead').textContent = list.length === 1 ? 'Here are the details of your policy.' : 'You have ' + list.length + ' policies with us.';
+          $('policies').innerHTML = cards(current.concat(previous));
+          return;
+        }
+        $('results-lead').textContent = current.length === 1 ? 'Here is your current policy.' : 'Here are your ' + current.length + ' current policies.';
+        $('policies').innerHTML =
+          '<div class="tabs" role="tablist">' +
+          '<button type="button" class="tab" role="tab" data-tab="current" aria-selected="true">Current (' + current.length + ')</button>' +
+          '<button type="button" class="tab" role="tab" data-tab="previous" aria-selected="false">Previous &amp; lapsed (' + previous.length + ')</button>' +
+          '</div>' +
+          '<div class="tab-panel" data-panel="current">' + cards(current) + '</div>' +
+          '<div class="tab-panel" data-panel="previous" hidden>' +
+          '<p class="tab-note">These policies are no longer active. Questions? Call us at <a href="tel:7738000116">773-800-0116</a>.</p>' +
+          cards(previous) + '</div>';
+      }
+
+      function policyCard(p, i) {
           var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
           return '<article class="policy">' +
             '<div class="policy-top"><div>' +
@@ -290,7 +318,6 @@
             '<button type="button" class="doc-btn" data-share="copy" data-index="' + i + '">📋 Copy</button>' +
             '</div><p class="share-done" hidden>Copied! Paste it into a text or email.</p></div>' +
             '</article>';
-        }).join('');
       }
 
       function reset() {
@@ -323,6 +350,13 @@
       $('policies').addEventListener('click', function (e) {
         var b = e.target.closest('.brochure-btn');
         if (b) return openDoc(b.getAttribute('data-carrier'));
+        var tab = e.target.closest('.tab');
+        if (tab) {
+          var name = tab.getAttribute('data-tab');
+          $('policies').querySelectorAll('.tab').forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
+          $('policies').querySelectorAll('.tab-panel').forEach(function (pnl) { pnl.hidden = pnl.getAttribute('data-panel') !== name; });
+          return;
+        }
         var sh = e.target.closest('.share-btn');
         if (sh) return sharePolicy(+sh.getAttribute('data-index'));
         var opt = e.target.closest('[data-share]');
