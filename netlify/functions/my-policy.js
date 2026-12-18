@@ -10,7 +10,7 @@
 // is built from clients whose policies are visible (see CLIENT_STATUS), kept
 // in Netlify Blobs and refreshed every 10 minutes. Matches are then re-read
 // from the CRM so details are always current.
-// Rate limits: 5 tries per hour per device (IP) and 5 tries per day per date
+// Rate limits: 20 tries per hour per device (IP) and 20 tries per day per date
 // of birth, so the last 4 of an SSN can't be guessed by trial and error.
 //
 // Env vars (set in Netlify):
@@ -22,8 +22,8 @@ const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
 
 const MCP_URL = (process.env.DSB_MCP_URL || 'https://mcp-api.crm.digitalseniorbenefits.com/').trim();
-const MAX_TRIES_PER_IP_PER_HOUR = 5;
-const MAX_TRIES_PER_DOB_PER_DAY = 5;
+const MAX_TRIES_PER_IP_PER_HOUR = 20;
+const MAX_TRIES_PER_DOB_PER_DAY = 20;
 const INDEX_MAX_AGE_MS = 10 * 60 * 1000;   // normal refresh
 const INDEX_MIN_AGE_MS = 60 * 1000;        // on a miss, rebuild at most once a minute
 
