@@ -188,8 +188,20 @@ async function carrierNames() {
   return carrierCache;
 }
 
+let productCache = null;
+async function productNames() {
+  if (productCache) return productCache;
+  const res = await callTool('products_list', {});
+  productCache = {};
+  // products_list is grouped by carrier: [{ carrier_id, products: [{ id, product }] }]
+  (res.data || []).forEach((g) => (g.products || [g]).forEach((p) => {
+    if (p && p.id != null) productCache[p.id] = String(p.product || '').trim();
+  }));
+  return productCache;
+}
+
 // The ONLY data that ever leaves the server.
-function toClientPolicies(leads, carriers) {
+function toClientPolicies(leads, carriers, products = {}) {
   const out = [];
   const seen = new Set();
   for (const lead of leads) {
@@ -201,6 +213,8 @@ function toClientPolicies(leads, carriers) {
         policyNumber: p.policy_number || null,
         carrier: carriers[p.carrier_id] || null,
         policyType: p.policy_type_name || null,
+        productName: products[p.product_id] || null,
+        coverageAmount: typeof p.face_amount === 'number' ? p.face_amount : (Number(p.face_amount) || null),
         // Mode "10" is monthly in the CRM (every client policy today). Otherwise fall back to annual / 12.
         monthlyPremium: String(p.mode) === '10' && typeof p.modal_premium === 'number' ? p.modal_premium
           : (typeof p.annual_premium === 'number' ? Math.round((p.annual_premium / 12) * 100) / 100 : null),
@@ -258,10 +272,10 @@ exports.handler = async (event) => {
       return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
 
-    const carriers = await carrierNames();
+    const [carriers, products] = await Promise.all([carrierNames(), productNames()]);
     const firstName = (leads[0].first_name || '').split(' ')[0];
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
-    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers) });
+    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers, products) });
   } catch (err) {
     console.error('my-policy error:', err.message);
     return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });
