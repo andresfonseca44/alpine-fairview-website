@@ -76,6 +76,13 @@
     .timeline li.current { color: var(--ink); }
     .timeline li.current::before { border-color: var(--ink); box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 11px var(--mint); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .new-client { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; max-width: 520px; box-sizing: border-box; padding: 18px 20px; border-radius: 14px; background: var(--mist); color: var(--ink); text-decoration: none; }
+    .new-client strong { font-size: 17px; }
+    .new-client span:first-child { color: var(--slate); line-height: 1.4; }
+    .new-client strong { color: var(--ink); }
+    .new-client-btn { flex: none; background: var(--mint); color: var(--ink); font-weight: 700; padding: 12px 18px; border-radius: 999px; white-space: nowrap; }
+    .new-client:hover .new-client-btn { filter: brightness(.95); }
+    @media (max-width: 520px) { .new-client { flex-direction: column; align-items: stretch; } .new-client-btn { text-align: center; } }
     .card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     .card-actions .doc-btn { margin-top: 0; }
     #proof { display: none; }
@@ -164,6 +171,10 @@
         <button type="submit" id="start-btn">View my policy</button>
         <div class="secure">🔒 Your information is private and only shown to you.</div>
       </form>
+      <a class="new-client" href="/quote.html">
+        <span><strong>New to Alpine Fairview?</strong><br>See your price in minutes. No medical exam.</span>
+        <span class="new-client-btn">Get started →</span>
+      </a>
     </section>
 
     <!-- STEP 2: results -->
