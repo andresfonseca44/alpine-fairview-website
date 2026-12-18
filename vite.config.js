@@ -24,7 +24,8 @@ export default defineConfig({
         calculator: resolve(__dirname, 'calculator.html'),
         card: resolve(__dirname, 'card.html'),
         jamesLange: resolve(__dirname, 'james-lange.html'),
-        jameslange: resolve(__dirname, 'jameslange.html')
+        jameslange: resolve(__dirname, 'jameslange.html'),
+        myPolicy: resolve(__dirname, 'my-policy.html')
       }
     }
   }

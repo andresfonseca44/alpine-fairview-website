@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Policy | Alpine Fairview</title>
+  <meta name="description" content="Alpine Fairview clients: securely view your policy details." />
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alice&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0B3C2A; --slate: #5F7B82; --mist: #EBF2F5; --mint: #2EE59D;
+      --line: #D6E2E6; --text: #1F2D30; --muted: #5B6B6E; --bg: #F7FAFB; --danger: #B3261E;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--text); background: var(--bg); font-size: 18px; line-height: 1.5; }
+    header { background: #fff; border-bottom: 1px solid var(--line); }
+    .bar { max-width: 880px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { font-family: 'Alice', serif; letter-spacing: .08em; color: var(--ink); text-decoration: none; font-size: 20px; }
+    .help { text-decoration: none; color: var(--ink); font-weight: 700; font-size: 16px; text-align: right; line-height: 1.2; }
+    .help small { display: block; font-weight: 600; color: var(--muted); font-size: 12px; letter-spacing: .06em; }
+    main { max-width: 880px; margin: 0 auto; padding: 40px 20px 64px; }
+    h1 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: clamp(36px, 6vw, 48px); line-height: 1.1; color: var(--ink); margin: 0 0 8px; }
+    .lead { color: var(--muted); margin: 0 0 28px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px; max-width: 520px; }
+    label { display: block; font-weight: 600; margin: 0 0 6px; font-size: 16px; }
+    input { width: 100%; font: inherit; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; margin-bottom: 18px; color: var(--text); }
+    input:focus { outline: none; border-color: var(--slate); box-shadow: 0 0 0 3px var(--mist); }
+    .dob { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; }
+    .dob input { text-align: center; }
+    .hint { font-size: 14px; color: var(--muted); margin: -12px 0 18px; }
+    button { width: 100%; font: inherit; font-weight: 700; padding: 16px; border: 0; border-radius: 10px; background: var(--ink); color: #fff; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .link { background: none; color: var(--slate); width: auto; padding: 8px 0; font-weight: 600; text-decoration: underline; }
+    .error { color: var(--danger); font-size: 16px; margin: 0 0 16px; }
+    .secure { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); margin-top: 18px; }
+    .policies { display: grid; gap: 18px; }
+    .policy { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+    .policy-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .carrier { font-size: 22px; font-weight: 700; color: var(--ink); }
+    .ptype { color: var(--muted); font-size: 16px; }
+    .badge { font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--mist); color: var(--ink); white-space: nowrap; }
+    .badge.good { background: #DDF9EC; color: #0B5A3A; }
+    .badge.warn { background: #FDECEA; color: var(--danger); }
+    dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 24px; margin: 0; }
+    dt { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+    dd { margin: 2px 0 0; font-weight: 600; font-size: 18px; }
+    .note { margin-top: 28px; color: var(--muted); font-size: 16px; }
+    .note a, .hint a { color: var(--ink); font-weight: 700; }
+    [hidden] { display: none !important; }
+    @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a href="/" class="brand">ALPINE FAIRVIEW</a>
+      <a href="tel:7738000116" class="help"><small>NEED HELP?</small>773-800-0116</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- STEP 1: identify -->
+    <section id="step-start">
+      <h1>View my policy</h1>
+      <p class="lead">Enter your date of birth and the last 4 digits of your Social Security number to see your policy details.</p>
+      <form class="card" id="start-form" novalidate>
+        <p class="error" id="start-error" role="alert" hidden></p>
+        <label id="dob-label">Date of birth</label>
+        <div class="dob" role="group" aria-labelledby="dob-label">
+          <input id="dob-m" inputmode="numeric" autofocus maxlength="2" placeholder="MM" aria-label="Month" autocomplete="bday-month">
+          <input id="dob-d" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day" autocomplete="bday-day">
+          <input id="dob-y" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year" autocomplete="bday-year">
+        </div>
+        <label for="ssn4">Last 4 digits of your Social Security number</label>
+        <input id="ssn4" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" required style="max-width:160px;letter-spacing:.3em">
+        <button type="submit" id="start-btn">View my policy</button>
+        <div class="secure">🔒 Your information is private and only shown to you.</div>
+      </form>
+    </section>
+
+    <!-- STEP 2: results -->
+    <section id="step-results" hidden>
+      <h1 id="hello">Your policy</h1>
+      <p class="lead" id="results-lead">Here are the details of your coverage.</p>
+      <div class="policies" id="policies"></div>
+      <p class="note">Questions about your policy? Call us at <a href="tel:7738000116">773-800-0116</a>.</p>
+      <button type="button" class="link" id="signout">Sign out</button>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var API = '/.netlify/functions/my-policy';
+      var $ = function (id) { return document.getElementById(id); };
+
+      function show(step) {
+        ['step-start', 'step-results'].forEach(function (s) { $(s).hidden = s !== step; });
+        window.scrollTo(0, 0);
+      }
+      function setError(id, msg) { $(id).textContent = msg || ''; $(id).hidden = !msg; }
+      function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+
+      async function post(payload) {
+        var res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        var data = {};
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok) throw new Error(data.error || 'Something went wrong. Please call us at 773-800-0116.');
+        return data;
+      }
+
+      // Auto-advance date of birth boxes
+      [['dob-m', 'dob-d', 2], ['dob-d', 'dob-y', 2]].forEach(function (p) {
+        $(p[0]).addEventListener('input', function (e) {
+          e.target.value = e.target.value.replace(/\D/g, '');
+          if (e.target.value.length >= p[2]) $(p[1]).focus();
+        });
+      });
+      $('dob-y').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); if (e.target.value.length >= 4) $('ssn4').focus(); });
+      $('ssn4').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
+
+      $('start-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        setError('start-error');
+        var m = $('dob-m').value, d = $('dob-d').value, y = $('dob-y').value;
+        var mm = parseInt(m, 10), dd = parseInt(d, 10), yy = parseInt(y, 10);
+        if (!(mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31 && yy >= 1900 && yy <= new Date().getFullYear()))
+          return setError('start-error', 'Please enter your date of birth as month, day and 4-digit year.');
+        var ssn4 = $('ssn4').value;
+        if (!/^\d{4}$/.test(ssn4)) return setError('start-error', 'Please enter the last 4 digits of your Social Security number.');
+        var btn = $('start-btn'); btn.disabled = true; btn.textContent = 'Looking up…';
+        try {
+          var data = await post({ dob: m + '/' + d + '/' + y, ssn4: ssn4 });
+          $('ssn4').value = '';
+          renderPolicies(data);
+          show('step-results');
+        } catch (err) { setError('start-error', err.message); }
+        finally { btn.disabled = false; btn.textContent = 'View my policy'; }
+      });
+
+      function money(n) { return n == null ? '—' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+      function date(s) {
+        if (!s) return '—';
+        var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); // YYYY-MM-DD
+        var dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : (function () { var p = s.split('/'); return new Date(+p[2], +p[0] - 1, +p[1]); })();
+        return isNaN(dt) ? s : dt.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      }
+
+      function renderPolicies(data) {
+        $('hello').textContent = data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy';
+        var list = data.policies || [];
+        $('results-lead').textContent = list.length
+          ? (list.length === 1 ? 'Here are the details of your policy.' : 'You have ' + list.length + ' policies with us.')
+          : '';
+        if (!list.length) {
+          $('policies').innerHTML = '<div class="policy">We couldn’t find policy details to show yet. Please call us at <a href="tel:7738000116">773-800-0116</a> and we’ll help.</div>';
+          return;
+        }
+        $('policies').innerHTML = list.map(function (p) {
+          var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
+          return '<article class="policy">' +
+            '<div class="policy-top"><div><div class="carrier">' + esc(p.carrier || 'Your policy') + '</div>' +
+            (p.policyType ? '<div class="ptype">' + esc(p.policyType) + '</div>' : '') + '</div>' +
+            '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
+            '<dl>' +
+            '<div><dt>Policy number</dt><dd>' + esc(p.policyNumber || 'Pending from carrier') + '</dd></div>' +
+            '<div><dt>Annual premium</dt><dd>' + money(p.annualPremium) + '</dd></div>' +
+            '<div><dt>Submitted</dt><dd>' + date(p.submittedDate) + '</dd></div>' +
+            '<div><dt>Policy date</dt><dd>' + date(p.policyDate) + '</dd></div>' +
+            '</dl></article>';
+        }).join('');
+      }
+
+      function reset() {
+        ['dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
+        $('policies').innerHTML = '';
+        setError('start-error');
+        show('step-start');
+      }
+      $('signout').addEventListener('click', reset);
+    })();
+  </script>
+</body>
+</html>
