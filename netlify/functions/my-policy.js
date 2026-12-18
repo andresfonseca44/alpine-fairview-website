@@ -3,27 +3,23 @@
 // Lets a client look up their own policy details from the Digital Senior
 // Benefits CRM, after proving who they are.
 //
-// Step 1  POST { action: "start", firstName, lastName, dob: "MM/DD/YYYY", ssn4 }
-//         -> if name + DOB + last 4 of SSN match a lead, texts a 6-digit code to the phone on
-//            file. The response is the same whether or not a match was found,
-//            so the page never reveals who is (or isn't) a client.
-// Step 2  POST { action: "verify", sessionId, code }
-//         -> returns ONLY whitelisted policy fields (never SSN, notes, etc.)
+// POST { firstName, lastName, dob: "MM/DD/YYYY", ssn4 }
+//   -> if name + DOB + last 4 of SSN match a lead, returns ONLY whitelisted
+//      policy fields (never SSN, phone, notes, beneficiaries, etc.).
+// Rate limits: 5 tries per hour per device (IP), and 5 tries per day per
+// name + DOB, so the last 4 of an SSN can't be guessed by trial and error.
 //
 // Env vars (set in Netlify):
 //   DSB_MCP_TOKEN        CRM API token with leads.read + meta.read scopes
 //   DSB_MCP_URL          optional, defaults to https://mcp-api.crm.digitalseniorbenefits.com/
-//   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER  (already used by send-sms)
 // ==========================================================================
 
 const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
 
 const MCP_URL = (process.env.DSB_MCP_URL || 'https://mcp-api.crm.digitalseniorbenefits.com/').trim();
-const CODE_TTL_MS = 10 * 60 * 1000;
-const MAX_CODE_ATTEMPTS = 5;
-const MAX_STARTS_PER_IP_PER_HOUR = 5;
-const MAX_STARTS_PER_NAME_PER_DAY = 5;
+const MAX_TRIES_PER_IP_PER_HOUR = 5;
+const MAX_TRIES_PER_NAME_PER_DAY = 5;
 
 // Only policies at these stages are shown to clients, with friendly labels.
 // Everything else (new lead, contact attempts, withdrawn, ...) stays hidden.
@@ -200,25 +196,6 @@ function toClientPolicies(leads, carriers) {
   return out;
 }
 
-async function sendCodeSms(phone, code) {
-  const { TWILIO_ACCOUNT_SID: sid, TWILIO_AUTH_TOKEN: tok, TWILIO_PHONE_NUMBER: from } = process.env;
-  if (!sid || !tok || !from) throw new Error('Twilio is not configured');
-  const digits = String(phone).replace(/\D/g, '');
-  const to = digits.length === 10 ? `+1${digits}` : `+${digits}`;
-  const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Basic ${Buffer.from(`${sid}:${tok}`).toString('base64')}`,
-      'Content-Type': 'application/x-www-form-urlencoded'
-    },
-    body: new URLSearchParams({
-      To: to, From: from,
-      Body: `Your Alpine Fairview policy access code is ${code}. It expires in 10 minutes. If you didn't request this, call 773-800-0116.`
-    }).toString()
-  });
-  if (!res.ok) throw new Error(`Twilio error ${res.status}`);
-}
-
 // Simple counter in Netlify Blobs; returns the new count.
 async function bump(store, key, ttlMs) {
   const now = Date.now();
@@ -239,80 +216,28 @@ exports.handler = async (event) => {
   try { body = JSON.parse(event.body || '{}'); } catch (_) { return json(400, { error: 'Bad request' }); }
 
   try {
-    // ---- STEP 1: name + DOB -> text a code ----
-    if (body.action === 'start') {
-      const first = norm(body.firstName);
-      const last = norm(body.lastName);
-      const dob = normDob(body.dob);
-      const ssn4 = String(body.ssn4 || '').replace(/\D/g, '');
-      if (!first || !last || !dob || ssn4.length !== 4) {
-        return json(400, { error: 'Please enter your first name, last name, date of birth and the last 4 digits of your Social Security number.' });
-      }
-
-      const ip = clientIp(event);
-      if (await bump(store, `rate/ip/${sha256(ip)}`, 60 * 60 * 1000) > MAX_STARTS_PER_IP_PER_HOUR ||
-          await bump(store, `rate/name/${sha256(`${first}|${last}|${dob}`)}`, 24 * 60 * 60 * 1000) > MAX_STARTS_PER_NAME_PER_DAY) {
-        return json(429, { error: 'Too many attempts. Please try again later or call us at 773-800-0116.' });
-      }
-
-      const sessionId = crypto.randomBytes(24).toString('hex');
-      const leads = await findMatchingLeads(first, last, dob, ssn4);
-      const phone = leads.map((l) => l.mobile || l.phone).find(Boolean);
-
-      if (phone) {
-        const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-        await store.setJSON(`session/${sessionId}`, {
-          codeHash: sha256(`${sessionId}:${code}`),
-          leadUids: leads.map((l) => l.lead_uid),
-          expires: Date.now() + CODE_TTL_MS,
-          attempts: 0
-        });
-        await sendCodeSms(phone, code);
-      } else {
-        // No match (or no phone on file): store nothing; verify will fail the same way.
-        console.log('my-policy: no match or no phone for lookup');
-      }
-
-      // Same answer either way, so the page doesn't reveal who is a client.
-      return json(200, { success: true, sessionId });
+    const first = norm(body.firstName);
+    const last = norm(body.lastName);
+    const dob = normDob(body.dob);
+    const ssn4 = String(body.ssn4 || '').replace(/\D/g, '');
+    if (!first || !last || !dob || ssn4.length !== 4) {
+      return json(400, { error: 'Please enter your first name, last name, date of birth and the last 4 digits of your Social Security number.' });
     }
 
-    // ---- STEP 2: code -> policy details ----
-    if (body.action === 'verify') {
-      const sessionId = String(body.sessionId || '');
-      const code = String(body.code || '').replace(/\D/g, '');
-      const fail = () => json(401, { error: "That code didn't work. Check the code we texted you, or start over." });
-      if (!/^[a-f0-9]{48}$/.test(sessionId) || code.length !== 6) return fail();
-
-      const key = `session/${sessionId}`;
-      const session = await store.get(key, { type: 'json' });
-      if (!session) return fail();
-      if (session.expires < Date.now() || session.attempts >= MAX_CODE_ATTEMPTS) {
-        await store.delete(key);
-        return json(401, { error: 'This code has expired. Please start over.' });
-      }
-
-      const given = Buffer.from(sha256(`${sessionId}:${code}`));
-      const expected = Buffer.from(session.codeHash);
-      if (!crypto.timingSafeEqual(given, expected)) {
-        session.attempts += 1;
-        await store.setJSON(key, session);
-        return fail();
-      }
-
-      await store.delete(key); // one-time use
-      const leads = [];
-      for (const uid of session.leadUids) {
-        const res = await callTool('leads_get', { lead_uid: uid });
-        if (Array.isArray(res.data)) leads.push(...res.data);
-        else if (res.data) leads.push(res.data);
-      }
-      const carriers = await carrierNames();
-      const first = leads[0] ? (leads[0].first_name || '').split(' ')[0] : '';
-      return json(200, { success: true, firstName: first, policies: toClientPolicies(leads, carriers) });
+    const ip = clientIp(event);
+    if (await bump(store, `rate/ip/${sha256(ip)}`, 60 * 60 * 1000) > MAX_TRIES_PER_IP_PER_HOUR ||
+        await bump(store, `rate/name/${sha256(`${first}|${last}|${dob}`)}`, 24 * 60 * 60 * 1000) > MAX_TRIES_PER_NAME_PER_DAY) {
+      return json(429, { error: 'Too many attempts. Please try again later or call us at 773-800-0116.' });
     }
 
-    return json(400, { error: 'Bad request' });
+    const leads = await findMatchingLeads(first, last, dob, ssn4);
+    if (!leads.length) {
+      return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
+    }
+
+    const carriers = await carrierNames();
+    const firstName = (leads[0].first_name || '').split(' ')[0];
+    return json(200, { success: true, firstName, policies: toClientPolicies(leads, carriers) });
   } catch (err) {
     console.error('my-policy error:', err.message);
     return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });

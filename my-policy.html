@@ -36,7 +36,6 @@
     button:disabled { opacity: .6; cursor: wait; }
     .link { background: none; color: var(--slate); width: auto; padding: 8px 0; font-weight: 600; text-decoration: underline; }
     .error { color: var(--danger); font-size: 16px; margin: 0 0 16px; }
-    .code-input { font-size: 28px; letter-spacing: .4em; text-align: center; }
     .secure { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); margin-top: 18px; }
     .policies { display: grid; gap: 18px; }
     .policy { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
@@ -67,7 +66,7 @@
     <!-- STEP 1: identify -->
     <section id="step-start">
       <h1>View my policy</h1>
-      <p class="lead">Enter your information exactly as it appears on your application. We'll text a code to the phone number we have on file.</p>
+      <p class="lead">Enter your information exactly as it appears on your application to see your policy details.</p>
       <form class="card" id="start-form" novalidate>
         <p class="error" id="start-error" role="alert" hidden></p>
         <div class="row">
@@ -82,26 +81,12 @@
         </div>
         <label for="ssn4">Last 4 digits of your Social Security number</label>
         <input id="ssn4" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" required style="max-width:160px;letter-spacing:.3em">
-        <button type="submit" id="start-btn">Text me a code</button>
+        <button type="submit" id="start-btn">View my policy</button>
         <div class="secure">🔒 Your information is private and only shown to you.</div>
       </form>
     </section>
 
-    <!-- STEP 2: code -->
-    <section id="step-code" hidden>
-      <h1>Check your phone</h1>
-      <p class="lead">If your information matches our records, we just texted a 6-digit code to the phone number on your file. It expires in 10 minutes.</p>
-      <form class="card" id="code-form" novalidate>
-        <p class="error" id="code-error" role="alert" hidden></p>
-        <label for="code">Your 6-digit code</label>
-        <input id="code" class="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
-        <button type="submit" id="code-btn">View my policy</button>
-        <button type="button" class="link" id="restart">Didn't get a code? Start over</button>
-        <p class="hint" style="margin:12px 0 0">Still no code? Your phone number may have changed. Call us at <a href="tel:7738000116">773-800-0116</a>.</p>
-      </form>
-    </section>
-
-    <!-- STEP 3: results -->
+    <!-- STEP 2: results -->
     <section id="step-results" hidden>
       <h1 id="hello">Your policy</h1>
       <p class="lead" id="results-lead">Here are the details of your coverage.</p>
@@ -114,11 +99,10 @@
   <script>
     (function () {
       var API = '/.netlify/functions/my-policy';
-      var sessionId = null;
       var $ = function (id) { return document.getElementById(id); };
 
       function show(step) {
-        ['step-start', 'step-code', 'step-results'].forEach(function (s) { $(s).hidden = s !== step; });
+        ['step-start', 'step-results'].forEach(function (s) { $(s).hidden = s !== step; });
         window.scrollTo(0, 0);
       }
       function setError(id, msg) { $(id).textContent = msg || ''; $(id).hidden = !msg; }
@@ -153,30 +137,13 @@
           return setError('start-error', 'Please enter your date of birth as month, day and 4-digit year.');
         var ssn4 = $('ssn4').value;
         if (!/^\d{4}$/.test(ssn4)) return setError('start-error', 'Please enter the last 4 digits of your Social Security number.');
-        var btn = $('start-btn'); btn.disabled = true; btn.textContent = 'Sending…';
+        var btn = $('start-btn'); btn.disabled = true; btn.textContent = 'Looking up…';
         try {
-          var data = await post({ action: 'start', firstName: first, lastName: last, dob: m + '/' + d + '/' + y, ssn4: ssn4 });
-          sessionId = data.sessionId;
+          var data = await post({ firstName: first, lastName: last, dob: m + '/' + d + '/' + y, ssn4: ssn4 });
           $('ssn4').value = '';
-          $('code').value = ''; setError('code-error');
-          show('step-code'); $('code').focus();
-        } catch (err) { setError('start-error', err.message); }
-        finally { btn.disabled = false; btn.textContent = 'Text me a code'; }
-      });
-
-      $('code').addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
-
-      $('code-form').addEventListener('submit', async function (e) {
-        e.preventDefault();
-        setError('code-error');
-        var code = $('code').value;
-        if (code.length !== 6) return setError('code-error', 'Please enter the 6-digit code from the text message.');
-        var btn = $('code-btn'); btn.disabled = true; btn.textContent = 'Checking…';
-        try {
-          var data = await post({ action: 'verify', sessionId: sessionId, code: code });
           renderPolicies(data);
           show('step-results');
-        } catch (err) { setError('code-error', err.message); }
+        } catch (err) { setError('start-error', err.message); }
         finally { btn.disabled = false; btn.textContent = 'View my policy'; }
       });
 
@@ -214,13 +181,11 @@
       }
 
       function reset() {
-        sessionId = null;
-        ['first', 'last', 'dob-m', 'dob-d', 'dob-y', 'ssn4', 'code'].forEach(function (id) { $(id).value = ''; });
+        ['first', 'last', 'dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
         $('policies').innerHTML = '';
-        setError('start-error'); setError('code-error');
+        setError('start-error');
         show('step-start');
       }
-      $('restart').addEventListener('click', reset);
       $('signout').addEventListener('click', reset);
     })();
   </script>
