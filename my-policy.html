@@ -94,6 +94,11 @@
     @media (max-width: 520px) { .agent { flex-direction: column; text-align: center; } .agent-links { justify-content: center; flex-direction: column; } }
     .proof .agent-box { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 14px; border: 1px solid #D6E2E6; border-radius: 10px; }
     .proof .agent-box img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+    .share-panel { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+    .share-panel p { margin: 0 0 12px; font-size: 16px; }
+    .share-opts { display: flex; flex-wrap: wrap; gap: 10px; }
+    .share-opts .doc-btn { margin-top: 0; text-decoration: none; border-radius: 10px; font-weight: 700; }
+    .share-done { color: #0B5A3A; font-weight: 600; margin: 12px 0 0 !important; }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -236,6 +241,7 @@
         finally { btn.disabled = false; btn.textContent = 'View my policy'; }
       });
 
+      function dollars(n) { return n == null ? '—' : '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 }); }
       function money(n) { return n == null ? '—' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
       function date(s) {
         if (!s) return '—';
@@ -264,6 +270,8 @@
             (p.policyType ? '<div class="ptype">' + esc(p.policyType) + '</div>' : '') + '</div>' +
             '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
             '<dl>' +
+            '<div><dt>Coverage amount</dt><dd>' + dollars(p.coverageAmount) + '</dd></div>' +
+            '<div><dt>Product</dt><dd>' + esc(p.productName || '—') + '</dd></div>' +
             '<div><dt>Policy number</dt><dd>' + esc(p.policyNumber || 'Pending from carrier') + '</dd></div>' +
             '<div><dt>Monthly payment</dt><dd>' + money(p.monthlyPremium) + '</dd></div>' +
             '<div><dt>Submitted</dt><dd>' + date(p.submittedDate) + '</dd></div>' +
@@ -271,8 +279,17 @@
             '</dl>' +
             '<div class="card-actions">' +
             '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">🖨️ Print proof of policy</button>' +
+            '<button type="button" class="doc-btn share-btn" data-index="' + i + '">📤 Share with a loved one</button>' +
             (BROCHURES[p.carrier] ? '<button type="button" class="doc-btn brochure-btn" data-carrier="' + esc(p.carrier) + '">📄 View &amp; print ' + esc(p.carrier) + ' brochure</button>' : '') +
-            '</div></article>';
+            '</div>' +
+            '<div class="share-panel" id="share-' + i + '" hidden>' +
+            '<p>Send these policy details to a family member so they know where to turn:</p>' +
+            '<div class="share-opts">' +
+            '<a class="doc-btn" data-share="sms" data-index="' + i + '" href="#">💬 Text message</a>' +
+            '<a class="doc-btn" data-share="email" data-index="' + i + '" href="#">✉️ Email</a>' +
+            '<button type="button" class="doc-btn" data-share="copy" data-index="' + i + '">📋 Copy</button>' +
+            '</div><p class="share-done" hidden>Copied! Paste it into a text or email.</p></div>' +
+            '</article>';
         }).join('');
       }
 
@@ -306,10 +323,53 @@
       $('policies').addEventListener('click', function (e) {
         var b = e.target.closest('.brochure-btn');
         if (b) return openDoc(b.getAttribute('data-carrier'));
+        var sh = e.target.closest('.share-btn');
+        if (sh) return sharePolicy(+sh.getAttribute('data-index'));
+        var opt = e.target.closest('[data-share]');
+        if (opt) { e.preventDefault(); return shareVia(opt.getAttribute('data-share'), +opt.getAttribute('data-index'), opt); }
         var pr = e.target.closest('.proof-btn');
         if (pr) printProof(lastData.policies[+pr.getAttribute('data-index')]);
       });
       $('doc-close').addEventListener('click', closeDoc);
+
+      // Share: plain-text summary a client can send to family. No DOB/SSN, nothing beyond what's on the card.
+      function shareText(p) {
+        var lines = [
+          'Here are my life insurance details, in case you ever need them:',
+          '',
+          'Insured: ' + (lastData.fullName || lastData.firstName || ''),
+          'Insurance company: ' + (p.carrier || '—'),
+          'Product: ' + (p.productName || p.policyType || '—'),
+          'Coverage amount: ' + dollars(p.coverageAmount),
+          'Policy number: ' + (p.policyNumber || 'Pending from carrier'),
+          'Status: ' + p.status,
+          '',
+          'If anything happens to me, contact my agent:',
+          'Andres Fonseca, Alpine Fairview',
+          '773-800-0116 · andres@alpinefairview.com'
+        ];
+        return lines.join('\n');
+      }
+      function sharePolicy(i) {
+        var p = lastData.policies[i];
+        var text = shareText(p);
+        if (navigator.share) {
+          navigator.share({ title: 'My life insurance details', text: text }).catch(function () {});
+          return;
+        }
+        var panel = $('share-' + i);
+        panel.hidden = !panel.hidden;
+      }
+      function shareVia(how, i, el) {
+        var text = shareText(lastData.policies[i]);
+        if (how === 'sms') location.href = 'sms:?&body=' + encodeURIComponent(text);
+        else if (how === 'email') location.href = 'mailto:?subject=' + encodeURIComponent('My life insurance details') + '&body=' + encodeURIComponent(text);
+        else if (how === 'copy') {
+          var done = function () { el.closest('.share-panel').querySelector('.share-done').hidden = false; };
+          if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, done);
+          else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); done(); }
+        }
+      }
 
       // Proof of policy: one clean page, printed or saved as PDF from the print dialog.
       function printProof(p) {
@@ -324,7 +384,9 @@
           '<table>' +
           row('Insured', esc(lastData.fullName || lastData.firstName || '')) +
           row('Insurance carrier', esc(p.carrier || '—')) +
+          (p.productName ? row('Product', esc(p.productName)) : '') +
           (p.policyType ? row('Policy type', esc(p.policyType)) : '') +
+          row('Coverage amount', dollars(p.coverageAmount)) +
           row('Policy number', esc(p.policyNumber || 'Pending from carrier')) +
           row('Policy status', esc(p.status)) +
           row('Monthly payment', money(p.monthlyPremium)) +
