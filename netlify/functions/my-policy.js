@@ -20,8 +20,9 @@
 
 const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
+const { callTool, parseMcpResponse } = require('./lib/crm');
+const { signSession } = require('./lib/policy-session');
 
-const MCP_URL = (process.env.DSB_MCP_URL || 'https://mcp-api.crm.digitalseniorbenefits.com/').trim();
 const MAX_TRIES_PER_IP_PER_HOUR = 20;
 const MAX_TRIES_PER_DOB_PER_DAY = 20;
 const INDEX_MAX_AGE_MS = 10 * 60 * 1000;   // normal refresh
@@ -61,78 +62,7 @@ function clientIp(event) {
   return h['x-nf-client-connection-ip'] || (h['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
 }
 
-// ---------- CRM (MCP over HTTP, JSON-RPC) -----------------------------------
-
-async function parseMcpResponse(res) {
-  const type = res.headers.get('content-type') || '';
-  const text = await res.text();
-  if (type.includes('text/event-stream')) {
-    // Take the last "data:" JSON message from the SSE stream.
-    const datas = text.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5).trim());
-    for (let i = datas.length - 1; i >= 0; i--) {
-      try { return JSON.parse(datas[i]); } catch (_) { /* keep looking */ }
-    }
-    throw new Error('Unreadable CRM response');
-  }
-  return JSON.parse(text);
-}
-
-let mcpSessionId = null; // reused while the function container is warm
-
-async function mcpPost(payload) {
-  const token = (process.env.DSB_MCP_TOKEN || '').trim();
-  if (!token) throw new Error('DSB_MCP_TOKEN is not set');
-  const h = {
-    'Content-Type': 'application/json',
-    'Accept': 'application/json, text/event-stream',
-    'Authorization': `Bearer ${token}`
-  };
-  if (mcpSessionId) h['Mcp-Session-Id'] = mcpSessionId;
-  const res = await fetch(MCP_URL, { method: 'POST', headers: h, body: JSON.stringify(payload) });
-  const sid = res.headers.get('mcp-session-id');
-  if (sid) mcpSessionId = sid;
-  if (res.status === 202) return null; // notification accepted
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    const err = new Error(`CRM HTTP ${res.status}: ${body.slice(0, 200)}`);
-    err.status = res.status;
-    throw err;
-  }
-  return parseMcpResponse(res);
-}
-
-let initialized = false;
-async function mcpInit() {
-  if (initialized) return;
-  await mcpPost({
-    jsonrpc: '2.0', id: 1, method: 'initialize',
-    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'alpine-fairview-my-policy', version: '1.0.0' } }
-  });
-  await mcpPost({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  initialized = true;
-}
-
-async function callTool(name, args, retried = false) {
-  await mcpInit();
-  let msg;
-  try {
-    msg = await mcpPost({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } });
-  } catch (err) {
-    // Expired MCP session: start a fresh one once.
-    if (!retried && (err.status === 404 || err.status === 400) && mcpSessionId) {
-      mcpSessionId = null; initialized = false;
-      return callTool(name, args, true);
-    }
-    throw err;
-  }
-  if (msg.error) throw new Error(`CRM error: ${msg.error.message || JSON.stringify(msg.error)}`);
-  const result = msg.result || {};
-  if (result.structuredContent) return result.structuredContent;
-  const text = (result.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
-  const data = JSON.parse(text);
-  if (result.isError || data.success === false) throw new Error(`CRM tool ${name} failed: ${text.slice(0, 200)}`);
-  return data;
-}
+// CRM client lives in lib/crm.js
 
 // Key for the index. Salted with the CRM token so the stored index is useless
 // to anyone without it (DOB + 4 digits alone would be easy to brute-force).
@@ -210,6 +140,7 @@ function toClientPolicies(leads, carriers, products = {}) {
       if (!label || seen.has(p.id)) continue;
       seen.add(p.id);
       out.push({
+        id: p.id,
         policyNumber: p.policy_number || null,
         carrier: carriers[p.carrier_id] || null,
         policyType: p.policy_type_name || null,
@@ -275,7 +206,7 @@ exports.handler = async (event) => {
     const [carriers, products] = await Promise.all([carrierNames(), productNames()]);
     const firstName = (leads[0].first_name || '').split(' ')[0];
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
-    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers, products) });
+    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers, products), session: signSession(leads.map((l) => l.lead_uid)) });
   } catch (err) {
     console.error('my-policy error:', err.message);
     return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });

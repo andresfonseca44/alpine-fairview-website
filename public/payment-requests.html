@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Payment Requests | Alpine Fairview Admin</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #F7FAFB; color: #1F2D30; margin: 0; padding: 32px 16px; }
+    main { max-width: 760px; margin: 0 auto; }
+    h1 { color: #0B3C2A; margin: 0 0 6px; }
+    p.sub { color: #5B6B6E; margin: 0 0 24px; }
+    .box { background: #fff; border: 1px solid #D6E2E6; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+    input { font: inherit; padding: 10px 12px; border: 1px solid #D6E2E6; border-radius: 8px; width: 260px; }
+    button { font: inherit; font-weight: 700; padding: 10px 16px; border: 0; border-radius: 8px; background: #0B3C2A; color: #fff; cursor: pointer; margin-right: 8px; }
+    button.secondary { background: #EBF2F5; color: #0B3C2A; }
+    .muted { color: #5B6B6E; font-size: 14px; }
+    .reveal { background: #FFF8E1; border: 1px solid #F0D58A; border-radius: 8px; padding: 12px; margin-top: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+    .err { color: #B3261E; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Payment info requests</h1>
+  <p class="sub">Bank details clients submitted on My Policy. Each one can be viewed <strong>once</strong>, then it's deleted. Copy the numbers into the carrier's system right away. Unviewed requests are deleted after 14 days.</p>
+  <div class="box" id="login">
+    <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password">
+    <button id="go">Open</button> <span class="err" id="err"></span>
+  </div>
+  <div id="list"></div>
+</main>
+<script>
+  var API = '/.netlify/functions/my-policy-payments', pw = '';
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  async function api(method, body) {
+    var r = await fetch(API, { method: method, headers: { 'Content-Type': 'application/json', 'x-admin-password': pw }, body: body ? JSON.stringify(body) : undefined });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.error || 'Error');
+    return d;
+  }
+  async function load() {
+    document.getElementById('err').textContent = '';
+    try {
+      var d = await api('GET');
+      document.getElementById('login').hidden = true;
+      var el = document.getElementById('list');
+      if (!d.items.length) { el.innerHTML = '<div class="box">No pending requests.</div>'; return; }
+      el.innerHTML = d.items.map(function (m) {
+        return '<div class="box" id="r-' + m.id + '"><strong>' + esc(m.client) + '</strong> — ' + esc(m.policy) +
+          '<div class="muted">' + esc(new Date(m.createdAt).toLocaleString()) + ' · ' + esc(m.bank || 'Bank not given') + ' ' + esc(m.accountType) +
+          ' · Routing ' + esc(m.routingMasked) + ' · Account ' + esc(m.accountMasked) + (m.draftDay ? ' · Draft day ' + esc(m.draftDay) : '') + '</div>' +
+          '<div style="margin-top:10px"><button data-act="reveal" data-id="' + m.id + '">View full numbers (one time)</button>' +
+          '<button class="secondary" data-act="delete" data-id="' + m.id + '">Delete</button></div></div>';
+      }).join('');
+    } catch (e) { document.getElementById('err').textContent = e.message; }
+  }
+  document.getElementById('go').onclick = function () { pw = document.getElementById('pw').value; load(); };
+  document.getElementById('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
+  document.getElementById('list').addEventListener('click', async function (e) {
+    var btn = e.target.closest('button[data-act]'); if (!btn) return;
+    var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id'), box = document.getElementById('r-' + id);
+    if (act === 'reveal' && !confirm('These numbers will be shown once and then deleted. Ready to copy them?')) return;
+    if (act === 'delete' && !confirm('Delete this request without viewing it?')) return;
+    try {
+      var d = await api('POST', { action: act, id: id });
+      if (act === 'reveal') {
+        var x = d.details;
+        box.querySelector('div[style]').outerHTML = '<div class="reveal">Account holder: ' + esc(x.holder) + '\nBank: ' + esc(x.bank) + ' (' + esc(x.accountType) + ')\nRouting: ' + esc(x.routing) + '\nAccount: ' + esc(x.account) + (x.draftDay ? '\nDraft day: ' + esc(x.draftDay) : '') + '\n\nDeleted from the server. Leaving this page clears it from your screen.</div>';
+      } else box.remove();
+    } catch (err) { alert(err.message); }
+  });
+</script>
+</body>
+</html>
