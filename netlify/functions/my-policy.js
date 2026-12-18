@@ -3,11 +3,15 @@
 // Lets a client look up their own policy details from the Digital Senior
 // Benefits CRM, after proving who they are.
 //
-// POST { firstName, lastName, dob: "MM/DD/YYYY", ssn4 }
-//   -> if name + DOB + last 4 of SSN match a lead, returns ONLY whitelisted
-//      policy fields (never SSN, phone, notes, beneficiaries, etc.).
-// Rate limits: 5 tries per hour per device (IP), and 5 tries per day per
-// name + DOB, so the last 4 of an SSN can't be guessed by trial and error.
+// POST { dob: "MM/DD/YYYY", ssn4 }
+//   -> if date of birth + last 4 of SSN match a client with a policy, returns
+//      ONLY whitelisted policy fields (never SSN, phone, notes, beneficiaries).
+// How lookup works: an index of sha256(secret + DOB + SSN last 4) -> lead ids
+// is built from clients whose policies are visible (see CLIENT_STATUS), kept
+// in Netlify Blobs and refreshed every 10 minutes. Matches are then re-read
+// from the CRM so details are always current.
+// Rate limits: 5 tries per hour per device (IP) and 5 tries per day per date
+// of birth, so the last 4 of an SSN can't be guessed by trial and error.
 //
 // Env vars (set in Netlify):
 //   DSB_MCP_TOKEN        CRM API token with leads.read + meta.read scopes
@@ -19,7 +23,9 @@ const { connectLambda, getStore } = require('@netlify/blobs');
 
 const MCP_URL = (process.env.DSB_MCP_URL || 'https://mcp-api.crm.digitalseniorbenefits.com/').trim();
 const MAX_TRIES_PER_IP_PER_HOUR = 5;
-const MAX_TRIES_PER_NAME_PER_DAY = 5;
+const MAX_TRIES_PER_DOB_PER_DAY = 5;
+const INDEX_MAX_AGE_MS = 10 * 60 * 1000;   // normal refresh
+const INDEX_MIN_AGE_MS = 60 * 1000;        // on a miss, rebuild at most once a minute
 
 // Only policies at these stages are shown to clients, with friendly labels.
 // Everything else (new lead, contact attempts, withdrawn, ...) stays hidden.
@@ -42,11 +48,6 @@ const json = (statusCode, body) => ({ statusCode, headers, body: JSON.stringify(
 
 // ---------- helpers --------------------------------------------------------
 
-const norm = (s) => String(s || '')
-  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^a-z\s'-]/g, '').replace(/['-]/g, ' ')
-  .replace(/\s+/g, ' ').trim();
-
 function normDob(s) {
   const m = String(s || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
   if (!m) return null;
@@ -58,22 +59,6 @@ const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'
 function clientIp(event) {
   const h = event.headers || {};
   return h['x-nf-client-connection-ip'] || (h['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
-}
-
-// Does this CRM lead match what the client typed?
-// CRM names can carry middle names (e.g. last_name "Jean McBride"), so we
-// accept the typed last name as the final word(s) of the CRM last/full name.
-function leadMatches(lead, first, last, dob, ssn4) {
-  if (normDob(lead.date_of_birth) !== dob) return false;
-  const leadSsn = String(lead.ssn || '').replace(/\D/g, '');
-  if (leadSsn.length < 4 || leadSsn.slice(-4) !== ssn4) return false; // no SSN on file = no access
-  const leadFirst = norm(lead.first_name);
-  const leadLast = norm(lead.last_name);
-  const leadFull = norm(lead.full_name);
-  const firstOk = leadFirst === first || leadFirst.split(' ')[0] === first || leadFull.split(' ')[0] === first;
-  const endsWith = (whole, part) => whole === part || whole.endsWith(' ' + part);
-  const lastOk = endsWith(leadLast, last) || endsWith(leadFull, last);
-  return firstOk && lastOk;
 }
 
 // ---------- CRM (MCP over HTTP, JSON-RPC) -----------------------------------
@@ -149,18 +134,49 @@ async function callTool(name, args, retried = false) {
   return data;
 }
 
-async function findMatchingLeads(first, last, dob, ssn4) {
-  // Search by last word of the last name, then match name + DOB exactly here.
-  const lastWord = last.split(' ').pop();
-  const matches = [];
-  for (let offset = 0; offset < 500; offset += 100) {
-    const res = await callTool('leads_search', { search: lastWord, limit: 100, offset });
-    const rows = res.data || [];
-    rows.filter((l) => leadMatches(l, first, last, dob, ssn4)).forEach((l) => matches.push(l));
-    const total = (res.meta && res.meta.total) || 0;
-    if (rows.length < 100 || offset + 100 >= total) break;
+// Key for the index. Salted with the CRM token so the stored index is useless
+// to anyone without it (DOB + 4 digits alone would be easy to brute-force).
+function indexKey(dob, ssn4) {
+  return sha256(`${process.env.DSB_MCP_TOKEN || ''}|${dob}|${ssn4}`);
+}
+
+async function buildIndex() {
+  const index = {};
+  const statuses = Object.keys(CLIENT_STATUS);
+  const pages = await Promise.all(statuses.map(async (status) => {
+    const rows = [];
+    for (let offset = 0; offset < 10000; offset += 1000) {
+      const res = await callTool('leads_search', { status, limit: 1000, offset });
+      const data = res.data || [];
+      rows.push(...data);
+      const total = (res.meta && res.meta.total) || 0;
+      if (data.length < 1000 || offset + 1000 >= total) break;
+    }
+    return rows;
+  }));
+  for (const lead of pages.flat()) {
+    const dob = normDob(lead.date_of_birth);
+    const ssn = String(lead.ssn || '').replace(/\D/g, '');
+    if (!dob || ssn.length < 4) continue; // no DOB/SSN on file = can't log in
+    const k = indexKey(dob, ssn.slice(-4));
+    index[k] = index[k] || [];
+    if (!index[k].includes(lead.lead_uid)) index[k].push(lead.lead_uid);
   }
-  return matches;
+  return { builtAt: Date.now(), index };
+}
+
+async function findLeadUids(store, dob, ssn4) {
+  const k = indexKey(dob, ssn4);
+  let cached = await store.get('index/v1', { type: 'json' });
+  const age = cached ? Date.now() - cached.builtAt : Infinity;
+  const hit = cached && cached.index[k];
+  // Rebuild if stale, or on a miss when the index is over a minute old
+  // (so a client sold a few minutes ago can still log in).
+  if (age > INDEX_MAX_AGE_MS || (!hit && age > INDEX_MIN_AGE_MS)) {
+    cached = await buildIndex();
+    await store.setJSON('index/v1', cached);
+  }
+  return cached.index[k] || [];
 }
 
 let carrierCache = null;
@@ -216,21 +232,26 @@ exports.handler = async (event) => {
   try { body = JSON.parse(event.body || '{}'); } catch (_) { return json(400, { error: 'Bad request' }); }
 
   try {
-    const first = norm(body.firstName);
-    const last = norm(body.lastName);
     const dob = normDob(body.dob);
     const ssn4 = String(body.ssn4 || '').replace(/\D/g, '');
-    if (!first || !last || !dob || ssn4.length !== 4) {
-      return json(400, { error: 'Please enter your first name, last name, date of birth and the last 4 digits of your Social Security number.' });
+    if (!dob || ssn4.length !== 4) {
+      return json(400, { error: 'Please enter your date of birth and the last 4 digits of your Social Security number.' });
     }
 
     const ip = clientIp(event);
     if (await bump(store, `rate/ip/${sha256(ip)}`, 60 * 60 * 1000) > MAX_TRIES_PER_IP_PER_HOUR ||
-        await bump(store, `rate/name/${sha256(`${first}|${last}|${dob}`)}`, 24 * 60 * 60 * 1000) > MAX_TRIES_PER_NAME_PER_DAY) {
+        await bump(store, `rate/dob/${sha256(dob)}`, 24 * 60 * 60 * 1000) > MAX_TRIES_PER_DOB_PER_DAY) {
       return json(429, { error: 'Too many attempts. Please try again later or call us at 773-800-0116.' });
     }
 
-    const leads = await findMatchingLeads(first, last, dob, ssn4);
+    const uids = await findLeadUids(store, dob, ssn4);
+    const leads = [];
+    for (const uid of uids) {
+      const res = await callTool('leads_get', { lead_uid: uid });
+      const lead = res.data;
+      // Re-check against live data in case the record changed since indexing.
+      if (lead && normDob(lead.date_of_birth) === dob && String(lead.ssn || '').replace(/\D/g, '').slice(-4) === ssn4) leads.push(lead);
+    }
     if (!leads.length) {
       return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
@@ -245,4 +266,4 @@ exports.handler = async (event) => {
 };
 
 // Exposed for local tests only.
-exports._test = { leadMatches, norm, normDob, toClientPolicies, parseMcpResponse };
+exports._test = { normDob, toClientPolicies, parseMcpResponse };

@@ -28,7 +28,6 @@
     label { display: block; font-weight: 600; margin: 0 0 6px; font-size: 16px; }
     input { width: 100%; font: inherit; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; margin-bottom: 18px; color: var(--text); }
     input:focus { outline: none; border-color: var(--slate); box-shadow: 0 0 0 3px var(--mist); }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     .dob { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; }
     .dob input { text-align: center; }
     .hint { font-size: 14px; color: var(--muted); margin: -12px 0 18px; }
@@ -51,7 +50,7 @@
     .note { margin-top: 28px; color: var(--muted); font-size: 16px; }
     .note a, .hint a { color: var(--ink); font-weight: 700; }
     [hidden] { display: none !important; }
-    @media (max-width: 520px) { .row, dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
+    @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
 </head>
 <body>
@@ -66,16 +65,12 @@
     <!-- STEP 1: identify -->
     <section id="step-start">
       <h1>View my policy</h1>
-      <p class="lead">Enter your information exactly as it appears on your application to see your policy details.</p>
+      <p class="lead">Enter your date of birth and the last 4 digits of your Social Security number to see your policy details.</p>
       <form class="card" id="start-form" novalidate>
         <p class="error" id="start-error" role="alert" hidden></p>
-        <div class="row">
-          <div><label for="first">First name</label><input id="first" autocomplete="given-name" required></div>
-          <div><label for="last">Last name</label><input id="last" autocomplete="family-name" required></div>
-        </div>
         <label id="dob-label">Date of birth</label>
         <div class="dob" role="group" aria-labelledby="dob-label">
-          <input id="dob-m" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Month" autocomplete="bday-month">
+          <input id="dob-m" inputmode="numeric" autofocus maxlength="2" placeholder="MM" aria-label="Month" autocomplete="bday-month">
           <input id="dob-d" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day" autocomplete="bday-day">
           <input id="dob-y" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year" autocomplete="bday-year">
         </div>
@@ -129,17 +124,15 @@
       $('start-form').addEventListener('submit', async function (e) {
         e.preventDefault();
         setError('start-error');
-        var first = $('first').value.trim(), last = $('last').value.trim();
         var m = $('dob-m').value, d = $('dob-d').value, y = $('dob-y').value;
         var mm = parseInt(m, 10), dd = parseInt(d, 10), yy = parseInt(y, 10);
-        if (!first || !last) return setError('start-error', 'Please enter your first and last name.');
         if (!(mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31 && yy >= 1900 && yy <= new Date().getFullYear()))
           return setError('start-error', 'Please enter your date of birth as month, day and 4-digit year.');
         var ssn4 = $('ssn4').value;
         if (!/^\d{4}$/.test(ssn4)) return setError('start-error', 'Please enter the last 4 digits of your Social Security number.');
         var btn = $('start-btn'); btn.disabled = true; btn.textContent = 'Looking up…';
         try {
-          var data = await post({ firstName: first, lastName: last, dob: m + '/' + d + '/' + y, ssn4: ssn4 });
+          var data = await post({ dob: m + '/' + d + '/' + y, ssn4: ssn4 });
           $('ssn4').value = '';
           renderPolicies(data);
           show('step-results');
@@ -181,7 +174,7 @@
       }
 
       function reset() {
-        ['first', 'last', 'dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
+        ['dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
         $('policies').innerHTML = '';
         setError('start-error');
         show('step-start');
