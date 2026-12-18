@@ -258,7 +258,8 @@ exports.handler = async (event) => {
 
     const carriers = await carrierNames();
     const firstName = (leads[0].first_name || '').split(' ')[0];
-    return json(200, { success: true, firstName, policies: toClientPolicies(leads, carriers) });
+    const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
+    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers) });
   } catch (err) {
     console.error('my-policy error:', err.message);
     return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });

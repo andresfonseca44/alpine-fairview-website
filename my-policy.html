@@ -49,6 +49,40 @@
     dd { margin: 2px 0 0; font-weight: 600; font-size: 18px; }
     .note { margin-top: 28px; color: var(--muted); font-size: 16px; }
     .note a, .hint a { color: var(--ink); font-weight: 700; }
+    .doc-btn { display: inline-flex; align-items: center; gap: 8px; width: auto; margin-top: 20px; padding: 12px 18px; background: var(--mist); color: var(--ink); border: 1.5px solid var(--line); font-size: 16px; }
+    .doc-btn:hover { border-color: var(--slate); }
+    .modal { position: fixed; inset: 0; background: rgba(11, 60, 42, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50; }
+    .modal-box { background: #fff; border-radius: 16px; width: 100%; max-width: 900px; height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .modal-title { font-weight: 700; color: var(--ink); }
+    .modal-actions { display: flex; gap: 10px; }
+    .modal-actions a, .modal-actions button { width: auto; padding: 10px 16px; font-size: 15px; border-radius: 8px; text-decoration: none; font-weight: 700; }
+    .modal-actions a { background: var(--ink); color: #fff; }
+    .modal-actions button { background: var(--mist); color: var(--ink); }
+    .modal iframe { flex: 1; border: 0; width: 100%; }
+    @media (max-width: 520px) { .modal { padding: 0; } .modal-box { height: 100%; border-radius: 0; } }
+    .carrier-logo { display: block; height: 44px; max-width: 170px; object-fit: contain; object-position: left center; margin-bottom: 8px; }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .card-actions .doc-btn { margin-top: 0; }
+    #proof { display: none; }
+    @media print {
+      @page { size: letter; margin: 0.6in; }
+      body.printing-proof > *:not(#proof) { display: none !important; }
+      body.printing-proof #proof { display: block; }
+      body { background: #fff; }
+    }
+    .proof { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1F2D30; font-size: 13pt; }
+    .proof-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0B3C2A; padding-bottom: 14px; }
+    .proof-head img { height: 46px; }
+    .proof-head .carrier-logo { margin: 0; height: 56px; }
+    .proof h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 30pt; color: #0B3C2A; margin: 24px 0 4px; }
+    .proof .sub { color: #5B6B6E; margin: 0 0 22px; font-size: 11pt; }
+    .proof table { width: 100%; border-collapse: collapse; }
+    .proof th, .proof td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #D6E2E6; vertical-align: top; }
+    .proof th { width: 40%; color: #5B6B6E; font-weight: 600; font-size: 11pt; text-transform: uppercase; letter-spacing: .04em; }
+    .proof td { font-weight: 600; }
+    .proof .fine { margin-top: 26px; font-size: 9.5pt; color: #5B6B6E; line-height: 1.5; }
+    .proof .contact { margin-top: 18px; font-size: 11pt; }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -89,11 +123,51 @@
       <p class="note">Questions about your policy? Call us at <a href="tel:7738000116">773-800-0116</a>.</p>
       <button type="button" class="link" id="signout">Sign out</button>
     </section>
+
+    <!-- Brochure viewer -->
+    <div class="modal" id="doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-title" hidden>
+      <div class="modal-box">
+        <div class="modal-head">
+          <span class="modal-title" id="doc-title">Brochure</span>
+          <div class="modal-actions">
+            <a id="doc-open" href="#" target="_blank" rel="noopener">Print / Download</a>
+            <button type="button" id="doc-close">Close</button>
+          </div>
+        </div>
+        <iframe id="doc-frame" title="Carrier brochure" allow="autoplay"></iframe>
+      </div>
+    </div>
   </main>
+
+  <!-- Printable proof of policy (filled in by script, shown only when printing) -->
+  <div id="proof" class="proof" aria-hidden="true"></div>
 
   <script>
     (function () {
       var API = '/.netlify/functions/my-policy';
+      // Carrier brochures (Google Drive "For Clients - Brochures" folder, shared by link).
+      // Key = carrier name exactly as it appears in the CRM.
+      // Carrier logos served from /public/carriers. Carriers not listed show their name only.
+      var LOGOS = {
+        'Aflac': '/carriers/aflac.png',
+        'American Amicable': '/carriers/american_amicable.png',
+        'Gerber Life': '/carriers/gerber_life.png',
+        'Guarantee Trust Life': '/carriers/gtl.png',
+        'Mutual of Omaha': '/carriers/mutual_of_omaha.png',
+        'Royal Neighbors': '/carriers/royal_neighbors.png'
+      };
+      var lastData = null;
+      var BROCHURES = {
+        'Aflac': '132wpxQ3w3CHT-pMb3GhP0nprIMcPip_r',
+        'AIG': '1JYhzqTn8wWQYPQ6_qHWE5NKxY7N-D6NK',
+        'American Amicable': '1FVvs94wYusNzEZmy7fwJBjx3-ylLnlaG',
+        'CICA Life': '1viUkHfY0r07aI0nXFf3vQDGZKsxkcQyk',
+        'Gerber Life': '1bKSLfHYxoZeCxOIuT4VUVVD6VOY2D3ZT',
+        'Guarantee Trust Life': '1l09g5BrVJAPajeRCd4xTeZU8cTlp9IU_',
+        'Mutual of Omaha': '1d4zqjNaIJS-B7X2Gjjsy0P4ipXmDwL1t',
+        'Royal Neighbors': '1NYw-SmjJRbXj27n-wmld9AHe5stmUawB',
+        'Transamerica': '1adOhh9Ms82EcchVhEJrGIYzDLGlcg9RD'
+      };
       var $ = function (id) { return document.getElementById(id); };
 
       function show(step) {
@@ -149,6 +223,7 @@
       }
 
       function renderPolicies(data) {
+        lastData = data;
         $('hello').textContent = data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy';
         var list = data.policies || [];
         $('results-lead').textContent = list.length
@@ -158,10 +233,12 @@
           $('policies').innerHTML = '<div class="policy">We couldn’t find policy details to show yet. Please call us at <a href="tel:7738000116">773-800-0116</a> and we’ll help.</div>';
           return;
         }
-        $('policies').innerHTML = list.map(function (p) {
+        $('policies').innerHTML = list.map(function (p, i) {
           var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
           return '<article class="policy">' +
-            '<div class="policy-top"><div><div class="carrier">' + esc(p.carrier || 'Your policy') + '</div>' +
+            '<div class="policy-top"><div>' +
+            (LOGOS[p.carrier] ? '<img class="carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '') +
+            '<div class="carrier">' + esc(p.carrier || 'Your policy') + '</div>' +
             (p.policyType ? '<div class="ptype">' + esc(p.policyType) + '</div>' : '') + '</div>' +
             '<span class="badge ' + cls + '">' + esc(p.status) + '</span></div>' +
             '<dl>' +
@@ -169,17 +246,85 @@
             '<div><dt>Annual premium</dt><dd>' + money(p.annualPremium) + '</dd></div>' +
             '<div><dt>Submitted</dt><dd>' + date(p.submittedDate) + '</dd></div>' +
             '<div><dt>Policy date</dt><dd>' + date(p.policyDate) + '</dd></div>' +
-            '</dl></article>';
+            '</dl>' +
+            '<div class="card-actions">' +
+            '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">🖨️ Print proof of policy</button>' +
+            (BROCHURES[p.carrier] ? '<button type="button" class="doc-btn brochure-btn" data-carrier="' + esc(p.carrier) + '">📄 View &amp; print ' + esc(p.carrier) + ' brochure</button>' : '') +
+            '</div></article>';
         }).join('');
       }
 
       function reset() {
         ['dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
         $('policies').innerHTML = '';
+        $('proof').innerHTML = '';
+        lastData = null;
+        closeDoc();
         setError('start-error');
         show('step-start');
       }
       $('signout').addEventListener('click', reset);
+
+      // Brochure viewer
+      function openDoc(carrier) {
+        var id = BROCHURES[carrier];
+        if (!id) return;
+        $('doc-title').textContent = carrier + ' brochure';
+        $('doc-frame').src = 'https://drive.google.com/file/d/' + id + '/preview';
+        $('doc-open').href = 'https://drive.google.com/file/d/' + id + '/view';
+        $('doc-modal').hidden = false;
+        document.body.style.overflow = 'hidden';
+        $('doc-close').focus();
+      }
+      function closeDoc() {
+        $('doc-modal').hidden = true;
+        $('doc-frame').src = 'about:blank';
+        document.body.style.overflow = '';
+      }
+      $('policies').addEventListener('click', function (e) {
+        var b = e.target.closest('.brochure-btn');
+        if (b) return openDoc(b.getAttribute('data-carrier'));
+        var pr = e.target.closest('.proof-btn');
+        if (pr) printProof(lastData.policies[+pr.getAttribute('data-index')]);
+      });
+      $('doc-close').addEventListener('click', closeDoc);
+
+      // Proof of policy: one clean page, printed or saved as PDF from the print dialog.
+      function printProof(p) {
+        var today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        var row = function (k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
+        $('proof').innerHTML =
+          '<div class="proof-head"><img src="/logo-dark.png" alt="Alpine Fairview Insurance Group">' +
+          (LOGOS[p.carrier] ? '<img class="carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '<strong>' + esc(p.carrier || '') + '</strong>') +
+          '</div>' +
+          '<h2>Proof of Policy</h2>' +
+          '<p class="sub">Prepared ' + esc(today) + ' by Alpine Fairview Insurance Group</p>' +
+          '<table>' +
+          row('Insured', esc(lastData.fullName || lastData.firstName || '')) +
+          row('Insurance carrier', esc(p.carrier || '—')) +
+          (p.policyType ? row('Policy type', esc(p.policyType)) : '') +
+          row('Policy number', esc(p.policyNumber || 'Pending from carrier')) +
+          row('Policy status', esc(p.status)) +
+          row('Annual premium', money(p.annualPremium)) +
+          row('Submitted', date(p.submittedDate)) +
+          row('Policy date', date(p.policyDate)) +
+          '</table>' +
+          '<p class="contact"><strong>Questions?</strong> Call Alpine Fairview at 773-800-0116 or visit alpinefairview.com.</p>' +
+          '<p class="fine">This summary is provided by Alpine Fairview Insurance Group as a courtesy, based on our records as of the date above. ' +
+          'It is not an insurance contract and does not change any terms of your coverage. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
+          ' are the official record of your coverage.</p>';
+        // Wait for the logos to load before opening the print dialog.
+        var imgs = Array.prototype.slice.call($('proof').querySelectorAll('img'));
+        Promise.all(imgs.map(function (img) {
+          return img.complete ? null : new Promise(function (r) { img.onload = img.onerror = r; });
+        })).then(function () {
+          document.body.classList.add('printing-proof');
+          window.print();
+        });
+      }
+      window.addEventListener('afterprint', function () { document.body.classList.remove('printing-proof'); });
+      $('doc-modal').addEventListener('click', function (e) { if (e.target === $('doc-modal')) closeDoc(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('doc-modal').hidden) closeDoc(); });
     })();
   </script>
 </body>
