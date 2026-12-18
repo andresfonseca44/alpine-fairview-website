@@ -275,7 +275,7 @@
             '<div><dt>Policy number</dt><dd>' + esc(p.policyNumber || 'Pending from carrier') + '</dd></div>' +
             '<div><dt>Monthly payment</dt><dd>' + money(p.monthlyPremium) + '</dd></div>' +
             '<div><dt>Submitted</dt><dd>' + date(p.submittedDate) + '</dd></div>' +
-            '<div><dt>Policy date</dt><dd>' + date(p.policyDate) + '</dd></div>' +
+            '<div><dt>Policy start date</dt><dd>' + (p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') + '</dd></div>' +
             '</dl>' +
             '<div class="card-actions">' +
             '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">🖨️ Print proof of policy</button>' +
@@ -391,7 +391,7 @@
           row('Policy status', esc(p.status)) +
           row('Monthly payment', money(p.monthlyPremium)) +
           row('Submitted', date(p.submittedDate)) +
-          row('Policy date', date(p.policyDate)) +
+          row('Policy start date', p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') +
           '</table>' +
           '<div class="agent-box"><img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca">' +
           '<div><strong>Your agent: Andres Fonseca</strong>, Broker Manager<br>773-800-0116 &middot; andres@alpinefairview.com &middot; alpinefairview.com</div></div>' +
