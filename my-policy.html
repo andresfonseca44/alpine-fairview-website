@@ -105,6 +105,21 @@
     .tab-panel { display: grid; gap: 18px; }
     .tab-note { margin: 0; color: var(--muted); font-size: 16px; }
     .tab-note a { color: var(--ink); font-weight: 700; }
+    .changes { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; margin-top: 18px; }
+    .changes-text { color: var(--muted); font-size: 16px; }
+    .changes-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .changes-btns .doc-btn { margin-top: 0; }
+    .req-box { max-width: 620px; height: auto; max-height: 92vh; }
+    .req-body { overflow-y: auto; padding: 20px 22px 26px; }
+    .req-body label { font-size: 15px; }
+    .req-body input, .req-body select, .req-body textarea { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; margin-bottom: 14px; color: var(--text); }
+    .req-body textarea { resize: vertical; }
+    .req-tabs { margin-bottom: 18px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+    .req-body .hint { margin: -4px 0 16px; }
+    .done-title { font-family: 'Instrument Serif', serif; font-weight: 400; color: var(--ink); font-size: 32px; margin: 0 0 8px; }
+    @media (max-width: 520px) { .req-box { height: 100%; max-height: none; } .row2, .row3 { grid-template-columns: 1fr; gap: 0; } .changes-btns { width: 100%; } .changes-btns .doc-btn { flex: 1; } }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -142,6 +157,17 @@
       <h1 id="hello">Your policy</h1>
       <p class="lead" id="results-lead">Here are the details of your coverage.</p>
       <div class="policies" id="policies"></div>
+      <div class="changes">
+        <div>
+          <div class="agent-label">Need to make a change?</div>
+          <div class="changes-text">Update your beneficiary, address or payment info, or ask about more coverage.</div>
+        </div>
+        <div class="changes-btns">
+          <button type="button" class="doc-btn" id="open-update">✏️ Update my info</button>
+          <button type="button" class="doc-btn" id="open-coverage">➕ Request more coverage</button>
+        </div>
+      </div>
+
       <div class="agent">
         <img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca" width="96" height="96">
         <div>
@@ -156,6 +182,97 @@
       </div>
       <button type="button" class="link" id="signout">Sign out</button>
     </section>
+
+    <!-- Change requests -->
+    <div class="modal" id="req-modal" role="dialog" aria-modal="true" aria-labelledby="req-title" hidden>
+      <div class="modal-box req-box">
+        <div class="modal-head">
+          <span class="modal-title" id="req-title">Update my info</span>
+          <div class="modal-actions"><button type="button" id="req-close">Close</button></div>
+        </div>
+        <div class="req-body">
+          <form id="req-form" novalidate>
+            <div class="tabs req-tabs" role="tablist" id="req-tabs">
+              <button type="button" class="tab" data-req="beneficiary" aria-selected="true">Beneficiary</button>
+              <button type="button" class="tab" data-req="address" aria-selected="false">Address</button>
+              <button type="button" class="tab" data-req="payment" aria-selected="false">Payment info</button>
+            </div>
+            <p class="error" id="req-error" role="alert" hidden></p>
+
+            <div class="req-field" data-for="beneficiary payment">
+              <label for="req-policy">Which policy?</label>
+              <select id="req-policy"></select>
+            </div>
+
+            <div class="req-section" data-section="beneficiary">
+              <label for="ben-action">What would you like to do?</label>
+              <select id="ben-action"><option value="replace">Replace my current beneficiary</option><option value="add">Add another beneficiary</option></select>
+              <label for="ben-role">Beneficiary type</label>
+              <select id="ben-role"><option value="primary">Primary</option><option value="contingent">Contingent (backup)</option></select>
+              <label for="ben-name">Beneficiary's full name</label><input id="ben-name" autocomplete="off">
+              <label for="ben-rel">Relationship to you</label><input id="ben-rel" placeholder="e.g. Daughter, Spouse">
+              <div class="row2">
+                <div><label for="ben-dob">Their date of birth (optional)</label><input id="ben-dob" placeholder="MM/DD/YYYY" inputmode="numeric"></div>
+                <div><label for="ben-share">Share % (optional)</label><input id="ben-share" inputmode="numeric" maxlength="3" placeholder="100"></div>
+              </div>
+              <p class="hint">Most carriers need your signature on a change form. We'll send it to you.</p>
+            </div>
+
+            <div class="req-section" data-section="address" hidden>
+              <label for="addr-street">Street address</label><input id="addr-street" autocomplete="street-address">
+              <div class="row3">
+                <div><label for="addr-city">City</label><input id="addr-city" autocomplete="address-level2"></div>
+                <div><label for="addr-state">State</label><input id="addr-state" maxlength="20" autocomplete="address-level1"></div>
+                <div><label for="addr-zip">ZIP</label><input id="addr-zip" inputmode="numeric" maxlength="10" autocomplete="postal-code"></div>
+              </div>
+              <label for="addr-email">New email (optional)</label><input id="addr-email" type="email" autocomplete="email">
+              <p class="hint">We'll update this on all of your policies.</p>
+            </div>
+
+            <div class="req-section" data-section="payment" hidden>
+              <label for="pay-holder">Name on the bank account</label><input id="pay-holder" autocomplete="off">
+              <label for="pay-bank">Bank name</label><input id="pay-bank" autocomplete="off">
+              <label for="pay-type">Account type</label>
+              <select id="pay-type"><option value="checking">Checking</option><option value="savings">Savings</option></select>
+              <label for="pay-routing">Routing number (9 digits)</label><input id="pay-routing" inputmode="numeric" maxlength="9" autocomplete="off">
+              <label for="pay-account">Account number</label><input id="pay-account" inputmode="numeric" maxlength="17" autocomplete="off">
+              <label for="pay-account2">Re-enter account number</label><input id="pay-account2" inputmode="numeric" maxlength="17" autocomplete="off">
+              <label for="pay-day">Preferred payment day of the month (optional)</label><input id="pay-day" inputmode="numeric" maxlength="2" placeholder="e.g. 3">
+              <p class="hint">🔒 Your bank numbers are encrypted and only your agent can view them. They are never emailed.</p>
+            </div>
+
+            <div class="req-section" data-section="coverage" hidden>
+              <label for="cov-amount">How much more coverage would you like?</label>
+              <select id="cov-amount">
+                <option value="">Not sure, let's talk</option><option>$5,000</option><option>$10,000</option><option>$15,000</option><option>$20,000</option><option>$25,000</option><option>More than $25,000</option>
+              </select>
+              <label for="cov-for">Who is it for?</label>
+              <select id="cov-for"><option value="me">Me</option><option value="family">A family member</option></select>
+              <div id="cov-family" hidden>
+                <div class="row2">
+                  <div><label for="cov-fname">Their name</label><input id="cov-fname"></div>
+                  <div><label for="cov-frel">Relationship</label><input id="cov-frel" placeholder="e.g. Husband"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row2">
+              <div><label for="req-phone">Best phone number</label><input id="req-phone" type="tel" autocomplete="tel"></div>
+              <div><label for="req-time">Best time to call</label>
+                <select id="req-time"><option value="">Any time</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
+            </div>
+            <label for="req-notes">Anything else? (optional)</label>
+            <textarea id="req-notes" rows="3" maxlength="500"></textarea>
+            <button type="submit" id="req-submit">Send request</button>
+          </form>
+          <div id="req-done" hidden>
+            <h2 class="done-title">✅ Request sent</h2>
+            <p>Thank you! Andres will review it and contact you, usually within one business day. Some changes need your signature on a carrier form before they take effect.</p>
+            <button type="button" id="req-done-close">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Brochure viewer -->
     <div class="modal" id="doc-modal" role="dialog" aria-modal="true" aria-labelledby="doc-title" hidden>
@@ -190,6 +307,8 @@
         'Royal Neighbors': '/carriers/royal_neighbors.png'
       };
       var lastData = null;
+      var session = null; // from the lookup; lets the request form act on this client's record
+      var reqType = 'beneficiary';
       var PREVIOUS = { 60: true, 380: true }; // Lapsed / NSF, Declined
       var BROCHURES = {
         'Aflac': '132wpxQ3w3CHT-pMb3GhP0nprIMcPip_r',
@@ -242,6 +361,7 @@
         try {
           var data = await post({ dob: m + '/' + d + '/' + y, ssn4: ssn4 });
           $('ssn4').value = '';
+          session = data.session || null;
           renderPolicies(data);
           show('step-results');
         } catch (err) { setError('start-error', err.message); }
@@ -325,6 +445,8 @@
         $('policies').innerHTML = '';
         $('proof').innerHTML = '';
         lastData = null;
+        session = null;
+        closeReq();
         closeDoc();
         setError('start-error');
         show('step-start');
@@ -365,6 +487,81 @@
         if (pr) printProof(lastData.policies[+pr.getAttribute('data-index')]);
       });
       $('doc-close').addEventListener('click', closeDoc);
+
+      // ---- Change requests (update info / more coverage) ----
+      function setReqType(t) {
+        reqType = t;
+        document.querySelectorAll('#req-tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-req') === t ? 'true' : 'false'); });
+        document.querySelectorAll('.req-section').forEach(function (sec) { sec.hidden = sec.getAttribute('data-section') !== t; });
+        document.querySelectorAll('.req-field').forEach(function (f) { f.hidden = f.getAttribute('data-for').split(' ').indexOf(t) < 0; });
+        setError('req-error');
+      }
+      function openReq(kind) {
+        if (!lastData) return;
+        var current = (lastData.policies || []).filter(function (p) { return !PREVIOUS[p.statusCode]; });
+        var opts = (current.length ? current : lastData.policies);
+        $('req-policy').innerHTML = opts.map(function (p) {
+          return '<option value="' + esc(p.id) + '">' + esc(p.carrier || 'Policy') + ' — ' + esc(p.policyNumber || 'number pending') + '</option>';
+        }).join('');
+        $('req-form').reset();
+        $('req-form').hidden = false; $('req-done').hidden = true;
+        $('cov-family').hidden = true;
+        var coverage = kind === 'coverage';
+        $('req-tabs').hidden = coverage;
+        $('req-title').textContent = coverage ? 'Request more coverage' : 'Update my info';
+        setReqType(coverage ? 'coverage' : 'beneficiary');
+        $('req-modal').hidden = false;
+        document.body.style.overflow = 'hidden';
+      }
+      function closeReq() {
+        $('req-modal').hidden = true;
+        ['pay-routing', 'pay-account', 'pay-account2'].forEach(function (id) { $(id).value = ''; });
+        document.body.style.overflow = '';
+      }
+      $('open-update').addEventListener('click', function () { openReq('update'); });
+      $('open-coverage').addEventListener('click', function () { openReq('coverage'); });
+      $('req-close').addEventListener('click', closeReq);
+      $('req-done-close').addEventListener('click', closeReq);
+      $('req-modal').addEventListener('click', function (e) { if (e.target === $('req-modal')) closeReq(); });
+      $('req-tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) setReqType(b.getAttribute('data-req')); });
+      $('cov-for').addEventListener('change', function () { $('cov-family').hidden = this.value !== 'family'; });
+      ['pay-routing', 'pay-account', 'pay-account2', 'pay-day', 'ben-share'].forEach(function (id) {
+        $(id).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
+      });
+
+      $('req-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        setError('req-error');
+        var v = function (id) { return $(id).value.trim(); };
+        var body = { session: session, type: reqType, phone: v('req-phone'), bestTime: v('req-time'), notes: v('req-notes') };
+        if (reqType === 'beneficiary' || reqType === 'payment') body.policyId = v('req-policy');
+        if (reqType === 'beneficiary') {
+          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), name: v('ben-name'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
+          if (!body.name || !body.relationship) return setError('req-error', "Please enter the beneficiary's full name and relationship to you.");
+        } else if (reqType === 'address') {
+          Object.assign(body, { street: v('addr-street'), city: v('addr-city'), state: v('addr-state'), zip: v('addr-zip'), email: v('addr-email') });
+          if (!body.street || !body.city || !body.state || body.zip.replace(/\D/g, '').length < 5) return setError('req-error', 'Please enter your full new address.');
+        } else if (reqType === 'payment') {
+          Object.assign(body, { holder: v('pay-holder'), bank: v('pay-bank'), accountType: v('pay-type'), routing: v('pay-routing'), account: v('pay-account'), accountConfirm: v('pay-account2'), draftDay: v('pay-day') });
+          if (!body.holder) return setError('req-error', "Please enter the name on the bank account.");
+          if (body.routing.length !== 9) return setError('req-error', 'The routing number is the 9-digit number at the bottom left of a check.');
+          if (body.account.length < 4) return setError('req-error', 'Please enter your account number.');
+          if (body.account !== body.accountConfirm) return setError('req-error', "The account numbers don't match. Please re-enter them.");
+        } else if (reqType === 'coverage') {
+          Object.assign(body, { amount: v('cov-amount'), forWhom: v('cov-for') === 'family' ? 'family' : 'me', familyName: v('cov-fname'), familyRelationship: v('cov-frel') });
+        }
+        var btn = $('req-submit'); btn.disabled = true; btn.textContent = 'Sending…';
+        try {
+          var res = await fetch('/.netlify/functions/my-policy-request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          var d = {}; try { d = await res.json(); } catch (x) {}
+          if (!res.ok) throw new Error(d.error || 'Something went wrong. Please call us at 773-800-0116.');
+          ['pay-routing', 'pay-account', 'pay-account2'].forEach(function (id) { $(id).value = ''; });
+          $('req-form').hidden = true; $('req-done').hidden = false;
+        } catch (err) {
+          setError('req-error', err.message);
+          $('req-modal').querySelector('.req-body').scrollTop = 0;
+        } finally { btn.disabled = false; btn.textContent = 'Send request'; }
+      });
 
       // Share: plain-text summary a client can send to family. No DOB/SSN, nothing beyond what's on the card.
       function shareText(p) {
@@ -443,7 +640,7 @@
       }
       window.addEventListener('afterprint', function () { document.body.classList.remove('printing-proof'); });
       $('doc-modal').addEventListener('click', function (e) { if (e.target === $('doc-modal')) closeDoc(); });
-      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('doc-modal').hidden) closeDoc(); });
+      document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('doc-modal').hidden) closeDoc(); else if (!$('req-modal').hidden) closeReq(); });
     })();
   </script>
 </body>
