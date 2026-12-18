@@ -10,6 +10,16 @@
   schedule = "5 9 * * *"
 
 [[redirects]]
+  from = "/my-policy"
+  to = "/my-policy.html"
+  status = 200
+
+[[redirects]]
+  from = "/mypolicy"
+  to = "/my-policy.html"
+  status = 200
+
+[[redirects]]
   from = "/card"
   to = "/card.html"
   status = 200
