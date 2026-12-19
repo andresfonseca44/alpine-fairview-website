@@ -407,6 +407,14 @@
         for (var i = 0; i < list.length; i++) if (p && list[i].id === p.agentId) return list[i];
         return list[0] || DEFAULT_AGENT;
       }
+      // Opens the client's own email app: to their agent, cc Alpine Fairview support.
+      var SUPPORT_EMAIL = 'support@alpinefairview.com';
+      function agentMailto(a) {
+        var name = (lastData && lastData.fullName) || '';
+        return 'mailto:' + encodeURIComponent(a.email) +
+          '?cc=' + encodeURIComponent(SUPPORT_EMAIL) +
+          '&subject=' + encodeURIComponent('Question about my policy' + (name ? ' — ' + name : ''));
+      }
       function agentCard(a) {
         return '<div class="agent">' +
           (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.name) + '" width="96" height="96">' : '') +
@@ -414,8 +422,8 @@
           '<div class="agent-name">' + esc(a.name) + '</div>' +
           (a.title ? '<div class="agent-title">' + esc(a.title) + '</div>' : '') +
           '<div class="agent-links">' +
-          (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '">📞 ' + esc(a.phone) + '</a>' : '') +
-          (a.email ? '<a href="mailto:' + esc(a.email) + '">✉️ ' + esc(a.email) + '</a>' : '') +
+          (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '" aria-label="Call my agent, ' + esc(a.name) + ', at ' + esc(a.phone) + '">📞 Call my agent</a>' : '') +
+          (a.email ? '<a href="' + esc(agentMailto(a)) + '" aria-label="Email my agent, ' + esc(a.name) + '">✉️ Email my agent</a>' : '') +
           '</div></div></div>';
       }
 

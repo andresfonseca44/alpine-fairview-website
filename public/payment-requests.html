@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Payment Requests | Alpine Fairview Admin</title>
+  <title>Client Requests | Alpine Fairview Admin</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #F7FAFB; color: #1F2D30; margin: 0; padding: 32px 16px; }
     main { max-width: 760px; margin: 0 auto; }
@@ -17,17 +17,26 @@
     .muted { color: #5B6B6E; font-size: 14px; }
     .reveal { background: #FFF8E1; border: 1px solid #F0D58A; border-radius: 8px; padding: 12px; margin-top: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
     .err { color: #B3261E; }
+    h2 { color: #0B3C2A; margin: 32px 0 10px; font-size: 20px; }
+    .lines { white-space: pre-wrap; margin: 10px 0; line-height: 1.5; }
+    .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #EBF2F5; color: #0B3C2A; margin-right: 6px; }
+    .tag.warn { background: #FDECEA; color: #B3261E; }
   </style>
 </head>
 <body>
 <main>
-  <h1>Payment info requests</h1>
-  <p class="sub">Bank details clients submitted on My Policy. Each one can be viewed <strong>once</strong>, then it's deleted. Copy the numbers into the carrier's system right away. Unviewed requests are deleted after 14 days.</p>
+  <h1>Client requests</h1>
+  <p class="sub">Everything clients sent from My Policy: beneficiary, address and payment changes, and coverage requests. Requests stay here for 90 days, or until you mark them done.</p>
   <div class="box" id="login">
     <input type="password" id="pw" placeholder="Admin password" autocomplete="current-password">
     <button id="go">Open</button> <span class="err" id="err"></span>
   </div>
-  <div id="list"></div>
+  <div id="requests"></div>
+  <div id="pay-wrap" hidden>
+    <h2>Bank details</h2>
+    <p class="sub">Full bank numbers from payment changes. Each one can be viewed <strong>once</strong>, then it's deleted. Copy the numbers into the carrier's system right away. Unviewed details are deleted after 14 days.</p>
+    <div id="list"></div>
+  </div>
 </main>
 <script>
   var API = '/.netlify/functions/my-policy-payments', pw = '';
@@ -43,8 +52,18 @@
     try {
       var d = await api('GET');
       document.getElementById('login').hidden = true;
+      var reqs = d.requests || [];
+      document.getElementById('requests').innerHTML = reqs.length ? reqs.map(function (r) {
+        return '<div class="box" id="q-' + r.id + '"><strong>' + esc(r.title) + '</strong> — ' + esc(r.client) +
+          '<div class="muted">' + esc(new Date(r.createdAt).toLocaleString()) + ' · Agent: ' + esc(r.agent) + ' · ' + esc(r.policy) + '</div>' +
+          '<div class="lines">' + esc((r.lines || []).join('\n')) + (r.phoneOnFile ? '\nPhone on file: ' + esc(r.phoneOnFile) : '') + '</div>' +
+          '<span class="tag' + (r.noted ? '' : ' warn') + '">CRM note ' + (r.noted ? 'added' : 'NOT added') + '</span>' +
+          '<span class="tag' + (r.emailed ? '' : ' warn') + '">Email ' + (r.emailed ? 'sent' : 'NOT sent') + '</span>' +
+          '<div style="margin-top:10px"><button class="secondary" data-act="done" data-id="' + r.id + '">Mark done</button></div></div>';
+      }).join('') : '<div class="box">No requests right now.</div>';
       var el = document.getElementById('list');
-      if (!d.items.length) { el.innerHTML = '<div class="box">No pending requests.</div>'; return; }
+      document.getElementById('pay-wrap').hidden = !d.items.length;
+      if (!d.items.length) { el.innerHTML = ''; return; }
       el.innerHTML = d.items.map(function (m) {
         return '<div class="box" id="r-' + m.id + '"><strong>' + esc(m.client) + '</strong> — ' + esc(m.policy) + (m.agent ? ' (agent: ' + esc(m.agent) + ')' : '') +
           '<div class="muted">' + esc(new Date(m.createdAt).toLocaleString()) + ' · ' + esc(m.bank || 'Bank not given') + ' ' + esc(m.accountType) +
@@ -56,11 +75,16 @@
   }
   document.getElementById('go').onclick = function () { pw = document.getElementById('pw').value; load(); };
   document.getElementById('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
-  document.getElementById('list').addEventListener('click', async function (e) {
+  document.querySelector('main').addEventListener('click', async function (e) {
     var btn = e.target.closest('button[data-act]'); if (!btn) return;
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id'), box = document.getElementById('r-' + id);
     if (act === 'reveal' && !confirm('These numbers will be shown once and then deleted. Ready to copy them?')) return;
-    if (act === 'delete' && !confirm('Delete this request without viewing it?')) return;
+    if (act === 'delete' && !confirm('Delete these bank details without viewing them?')) return;
+    if (act === 'done') {
+      if (!confirm('Mark this request done? It will be removed from the list.')) return;
+      try { await api('POST', { action: 'done', id: id }); document.getElementById('q-' + id).remove(); } catch (err) { alert(err.message); }
+      return;
+    }
     try {
       var d = await api('POST', { action: act, id: id });
       if (act === 'reveal') {

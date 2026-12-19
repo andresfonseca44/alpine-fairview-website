@@ -3,8 +3,10 @@
 // POST { session, type, ...fields }
 //   type: "beneficiary" | "address" | "payment" | "coverage"
 // The session comes from a successful /my-policy lookup (30-minute token).
-// Each request is added as a note on the client's record in the CRM account
-// the policy lives in, and emailed to that account's people (lib/accounts.js). Bank account and routing numbers are NEVER put in the note or
+// Each request is saved on the site first (listed on /client-requests, kept
+// 90 days), then added as a note on the client's record in the CRM account the
+// policy lives in, and emailed to that account's people (lib/accounts.js).
+// The client sees success as long as at least one of those worked. Bank account and routing numbers are NEVER put in the note or
 // email: they are encrypted and stored, and the agent views them once on
 // /payment-requests (password protected), after which they are deleted.
 // ==========================================================================
@@ -193,7 +195,19 @@ exports.handler = async (event) => {
       emailed = true;
     } catch (e) { console.error('my-policy-request: email failed:', e.message); }
 
-    if (!noted && !emailed) {
+    // 3) Save it on the site, so a request is never lost even if the CRM note and email fail.
+    let saved = false;
+    try {
+      const id = crypto.randomBytes(12).toString('hex');
+      await store.setJSON(`requests/${id}`, {
+        id, createdAt: new Date().toISOString(), type, title, client: clientName, agent: acct.agent.name,
+        policy: policyLabel, lines, phoneOnFile: lead.mobile || lead.phone || null, noted, emailed
+      });
+      saved = true;
+    } catch (e) { console.error('my-policy-request: save failed:', e.message); }
+    if (!noted || !emailed) console.warn(`my-policy-request: CRM note ${noted ? 'ok' : 'FAILED'}, email ${emailed ? 'ok' : 'FAILED'}, saved ${saved ? 'ok' : 'FAILED'}`);
+
+    if (!noted && !emailed && !saved) {
       return json(502, { error: "We couldn't send your request. Please call us at 773-800-0116." });
     }
     return json(200, { success: true });
