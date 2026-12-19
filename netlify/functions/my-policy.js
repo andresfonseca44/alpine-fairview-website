@@ -13,8 +13,12 @@
 // Rate limits: 20 tries per hour per device (IP) and 20 tries per day per date
 // of birth, so the last 4 of an SSN can't be guessed by trial and error.
 //
+// Several CRM accounts can be searched (see lib/accounts.js). Each match is
+// tagged with its account so the right agent is shown.
+//
 // Env vars (set in Netlify):
-//   DSB_MCP_TOKEN        CRM API token with leads.read + meta.read scopes
+//   DSB_MCP_TOKEN        Andres's CRM API token (leads.read + meta.read scopes)
+//   DSB_MCP_TOKEN_TY     Ty Odel's CRM API token (same scopes)
 //   DSB_MCP_URL          optional, defaults to https://mcp-api.crm.digitalseniorbenefits.com/
 // ==========================================================================
 
@@ -22,6 +26,7 @@ const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
 const { callTool, parseMcpResponse } = require('./lib/crm');
 const { signSession } = require('./lib/policy-session');
+const { activeAccounts, token, publicAgent } = require('./lib/accounts');
 
 const MAX_TRIES_PER_IP_PER_HOUR = 20;
 const MAX_TRIES_PER_DOB_PER_DAY = 20;
@@ -64,19 +69,19 @@ function clientIp(event) {
 
 // CRM client lives in lib/crm.js
 
-// Key for the index. Salted with the CRM token so the stored index is useless
-// to anyone without it (DOB + 4 digits alone would be easy to brute-force).
-function indexKey(dob, ssn4) {
-  return sha256(`${process.env.DSB_MCP_TOKEN || ''}|${dob}|${ssn4}`);
+// Key for the index. Salted with the account's CRM token so the stored index is
+// useless to anyone without it (DOB + 4 digits alone would be easy to brute-force).
+function indexKey(acct, dob, ssn4) {
+  return sha256(`${token(acct)}|${dob}|${ssn4}`);
 }
 
-async function buildIndex() {
+async function buildIndex(acct) {
   const index = {};
   const statuses = Object.keys(CLIENT_STATUS);
   const pages = await Promise.all(statuses.map(async (status) => {
     const rows = [];
     for (let offset = 0; offset < 10000; offset += 1000) {
-      const res = await callTool('leads_search', { status, limit: 1000, offset });
+      const res = await callTool('leads_search', { status, limit: 1000, offset }, token(acct));
       const data = res.data || [];
       rows.push(...data);
       const total = (res.meta && res.meta.total) || 0;
@@ -88,50 +93,52 @@ async function buildIndex() {
     const dob = normDob(lead.date_of_birth);
     const ssn = String(lead.ssn || '').replace(/\D/g, '');
     if (!dob || ssn.length < 4) continue; // no DOB/SSN on file = can't log in
-    const k = indexKey(dob, ssn.slice(-4));
+    const k = indexKey(acct, dob, ssn.slice(-4));
     index[k] = index[k] || [];
     if (!index[k].includes(lead.lead_uid)) index[k].push(lead.lead_uid);
   }
   return { builtAt: Date.now(), index };
 }
 
-async function findLeadUids(store, dob, ssn4) {
-  const k = indexKey(dob, ssn4);
-  let cached = await store.get('index/v1', { type: 'json' });
+async function findLeadUids(store, acct, dob, ssn4) {
+  const k = indexKey(acct, dob, ssn4);
+  const blobKey = `index/v2/${acct.id}`;
+  let cached = await store.get(blobKey, { type: 'json' });
   const age = cached ? Date.now() - cached.builtAt : Infinity;
   const hit = cached && cached.index[k];
   // Rebuild if stale, or on a miss when the index is over a minute old
   // (so a client sold a few minutes ago can still log in).
   if (age > INDEX_MAX_AGE_MS || (!hit && age > INDEX_MIN_AGE_MS)) {
-    cached = await buildIndex();
-    await store.setJSON('index/v1', cached);
+    cached = await buildIndex(acct);
+    await store.setJSON(blobKey, cached);
   }
   return cached.index[k] || [];
 }
 
-let carrierCache = null;
-async function carrierNames() {
-  if (carrierCache) return carrierCache;
-  const res = await callTool('carriers_list', {});
-  carrierCache = {};
-  (res.data || []).forEach((c) => { carrierCache[c.id] = c.carrier; });
-  return carrierCache;
+const carrierCache = {};
+async function carrierNames(acct) {
+  if (carrierCache[acct.id]) return carrierCache[acct.id];
+  const res = await callTool('carriers_list', {}, token(acct));
+  const map = {};
+  (res.data || []).forEach((c) => { map[c.id] = c.carrier; });
+  return (carrierCache[acct.id] = map);
 }
 
-let productCache = null;
-async function productNames() {
-  if (productCache) return productCache;
-  const res = await callTool('products_list', {});
-  productCache = {};
+const productCache = {};
+async function productNames(acct) {
+  if (productCache[acct.id]) return productCache[acct.id];
+  const res = await callTool('products_list', {}, token(acct));
+  const map = {};
   // products_list is grouped by carrier: [{ carrier_id, products: [{ id, product }] }]
   (res.data || []).forEach((g) => (g.products || [g]).forEach((p) => {
-    if (p && p.id != null) productCache[p.id] = String(p.product || '').trim();
+    if (p && p.id != null) map[p.id] = String(p.product || '').trim();
   }));
-  return productCache;
+  return (productCache[acct.id] = map);
 }
 
 // The ONLY data that ever leaves the server.
-function toClientPolicies(leads, carriers, products = {}) {
+// Policy ids are sent as "<account>-<id>" so they stay unique across CRMs.
+function toClientPolicies(leads, carriers, products = {}, acctId = 'af') {
   const out = [];
   const seen = new Set();
   for (const lead of leads) {
@@ -140,7 +147,8 @@ function toClientPolicies(leads, carriers, products = {}) {
       if (!label || seen.has(p.id)) continue;
       seen.add(p.id);
       out.push({
-        id: p.id,
+        id: `${acctId}-${p.id}`,
+        agentId: acctId,
         policyNumber: p.policy_number || null,
         carrier: carriers[p.carrier_id] || null,
         policyType: p.policy_type_name || null,
@@ -191,22 +199,44 @@ exports.handler = async (event) => {
       return json(429, { error: 'Too many attempts. Please try again later or call us at 773-800-0116.' });
     }
 
-    const uids = await findLeadUids(store, dob, ssn4);
-    const leads = [];
-    for (const uid of uids) {
-      const res = await callTool('leads_get', { lead_uid: uid });
-      const lead = res.data;
-      // Re-check against live data in case the record changed since indexing.
-      if (lead && normDob(lead.date_of_birth) === dob && String(lead.ssn || '').replace(/\D/g, '').slice(-4) === ssn4) leads.push(lead);
-    }
+    // Search every CRM account at once. One account being down must not block the others.
+    const accounts = activeAccounts();
+    if (!accounts.length) throw new Error('No CRM token configured');
+    const found = await Promise.all(accounts.map(async (acct) => {
+      try {
+        const uids = await findLeadUids(store, acct, dob, ssn4);
+        const leads = [];
+        for (const uid of uids) {
+          const res = await callTool('leads_get', { lead_uid: uid }, token(acct));
+          const lead = res.data;
+          // Re-check against live data in case the record changed since indexing.
+          if (lead && normDob(lead.date_of_birth) === dob && String(lead.ssn || '').replace(/\D/g, '').slice(-4) === ssn4) leads.push(lead);
+        }
+        return { acct, leads };
+      } catch (e) {
+        console.error(`my-policy: CRM account ${acct.id} failed:`, e.message);
+        return { acct, leads: [], failed: true };
+      }
+    }));
+    const groups = found.filter((g) => g.leads.length);
+    const leads = groups.flatMap((g) => g.leads);
     if (!leads.length) {
+      if (found.every((g) => g.failed)) throw new Error('All CRM accounts failed');
       return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
 
-    const [carriers, products] = await Promise.all([carrierNames(), productNames()]);
+    const policies = [];
+    for (const g of groups) {
+      const [carriers, products] = await Promise.all([carrierNames(g.acct), productNames(g.acct)]);
+      policies.push(...toClientPolicies(g.leads, carriers, products, g.acct.id));
+    }
     const firstName = (leads[0].first_name || '').split(' ')[0];
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
-    return json(200, { success: true, firstName, fullName, policies: toClientPolicies(leads, carriers, products), session: signSession(leads.map((l) => l.lead_uid)) });
+    return json(200, {
+      success: true, firstName, fullName, policies,
+      agents: groups.map((g) => publicAgent(g.acct)),
+      session: signSession(groups.flatMap((g) => g.leads.map((l) => ({ a: g.acct.id, u: l.lead_uid }))))
+    });
   } catch (err) {
     console.error('my-policy error:', err.message);
     return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });

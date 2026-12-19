@@ -1,5 +1,7 @@
 // Digital Senior Benefits CRM client (MCP over HTTP, JSON-RPC).
-// Shared by the my-policy functions. Needs DSB_MCP_TOKEN (and optional DSB_MCP_URL).
+// Shared by the my-policy functions. Works with several CRM accounts: pass the
+// account's API token, or leave it out to use DSB_MCP_TOKEN.
+// DSB_MCP_URL is optional.
 
 const MCP_URL = (process.env.DSB_MCP_URL || 'https://mcp-api.crm.digitalseniorbenefits.com/').trim();
 
@@ -18,20 +20,24 @@ async function parseMcpResponse(res) {
   return JSON.parse(text);
 }
 
-let mcpSessionId = null; // reused while the function container is warm
+// One MCP session per token, reused while the function container is warm.
+const sessions = new Map();
+function sessionFor(token) {
+  if (!sessions.has(token)) sessions.set(token, { id: null, initialized: false });
+  return sessions.get(token);
+}
 
-async function mcpPost(payload) {
-  const token = (process.env.DSB_MCP_TOKEN || '').trim();
-  if (!token) throw new Error('DSB_MCP_TOKEN is not set');
+async function mcpPost(token, payload) {
+  const s = sessionFor(token);
   const h = {
     'Content-Type': 'application/json',
     'Accept': 'application/json, text/event-stream',
     'Authorization': `Bearer ${token}`
   };
-  if (mcpSessionId) h['Mcp-Session-Id'] = mcpSessionId;
+  if (s.id) h['Mcp-Session-Id'] = s.id;
   const res = await fetch(MCP_URL, { method: 'POST', headers: h, body: JSON.stringify(payload) });
   const sid = res.headers.get('mcp-session-id');
-  if (sid) mcpSessionId = sid;
+  if (sid) s.id = sid;
   if (res.status === 202) return null; // notification accepted
   if (!res.ok) {
     const body = await res.text().catch(() => '');
@@ -42,27 +48,30 @@ async function mcpPost(payload) {
   return parseMcpResponse(res);
 }
 
-let initialized = false;
-async function mcpInit() {
-  if (initialized) return;
-  await mcpPost({
+async function mcpInit(token) {
+  const s = sessionFor(token);
+  if (s.initialized) return;
+  await mcpPost(token, {
     jsonrpc: '2.0', id: 1, method: 'initialize',
     params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'alpine-fairview-my-policy', version: '1.0.0' } }
   });
-  await mcpPost({ jsonrpc: '2.0', method: 'notifications/initialized' });
-  initialized = true;
+  await mcpPost(token, { jsonrpc: '2.0', method: 'notifications/initialized' });
+  s.initialized = true;
 }
 
-async function callTool(name, args, retried = false) {
-  await mcpInit();
+async function callTool(name, args, token, retried = false) {
+  token = String(token || process.env.DSB_MCP_TOKEN || '').trim();
+  if (!token) throw new Error('No CRM token configured');
+  await mcpInit(token);
   let msg;
   try {
-    msg = await mcpPost({ jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } });
+    msg = await mcpPost(token, { jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } });
   } catch (err) {
     // Expired MCP session: start a fresh one once.
-    if (!retried && (err.status === 404 || err.status === 400) && mcpSessionId) {
-      mcpSessionId = null; initialized = false;
-      return callTool(name, args, true);
+    const s = sessionFor(token);
+    if (!retried && (err.status === 404 || err.status === 400) && s.id) {
+      s.id = null; s.initialized = false;
+      return callTool(name, args, token, true);
     }
     throw err;
   }

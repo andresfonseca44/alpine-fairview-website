@@ -46,7 +46,7 @@
       var el = document.getElementById('list');
       if (!d.items.length) { el.innerHTML = '<div class="box">No pending requests.</div>'; return; }
       el.innerHTML = d.items.map(function (m) {
-        return '<div class="box" id="r-' + m.id + '"><strong>' + esc(m.client) + '</strong> — ' + esc(m.policy) +
+        return '<div class="box" id="r-' + m.id + '"><strong>' + esc(m.client) + '</strong> — ' + esc(m.policy) + (m.agent ? ' (agent: ' + esc(m.agent) + ')' : '') +
           '<div class="muted">' + esc(new Date(m.createdAt).toLocaleString()) + ' · ' + esc(m.bank || 'Bank not given') + ' ' + esc(m.accountType) +
           ' · Routing ' + esc(m.routingMasked) + ' · Account ' + esc(m.accountMasked) + (m.draftDay ? ' · Draft day ' + esc(m.draftDay) : '') + '</div>' +
           '<div style="margin-top:10px"><button data-act="reveal" data-id="' + m.id + '">View full numbers (one time)</button>' +
