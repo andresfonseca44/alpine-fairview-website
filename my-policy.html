@@ -414,8 +414,8 @@
           '<div class="agent-name">' + esc(a.name) + '</div>' +
           (a.title ? '<div class="agent-title">' + esc(a.title) + '</div>' : '') +
           '<div class="agent-links">' +
-          (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '">📞 ' + esc(a.phone) + '</a>' : '') +
-          (a.email ? '<a href="mailto:' + esc(a.email) + '">✉️ ' + esc(a.email) + '</a>' : '') +
+          (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '" aria-label="Call my agent, ' + esc(a.name) + ', at ' + esc(a.phone) + '">📞 Call my agent</a>' : '') +
+          (a.email ? '<a href="mailto:' + esc(a.email) + '" aria-label="Email my agent, ' + esc(a.name) + '">✉️ Email my agent</a>' : '') +
           '</div></div></div>';
       }
 
