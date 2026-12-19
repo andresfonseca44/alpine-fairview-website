@@ -109,9 +109,15 @@
     .agent-label { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     .agent-name { font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2; }
     .agent-title { color: var(--muted); font-size: 16px; margin-bottom: 10px; }
-    .agent-links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-    .agent-links a { color: var(--ink); font-weight: 700; text-decoration: none; font-size: 17px; }
-    .agent-links a:hover { text-decoration: underline; }
+    .agent-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+    .agent-links a { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 22px; border-radius: 999px; font-weight: 700; font-size: 16px; text-decoration: none; white-space: nowrap; background: var(--ink); color: #fff; border: 2px solid var(--ink); }
+    .agent-links a + a { background: #fff; color: var(--ink); }
+    .agent-links a:hover { filter: brightness(1.15); }
+    .agent-links a + a:hover { background: var(--mist); filter: none; }
+    .mail-fallback { background: var(--mist); border-radius: 12px; padding: 14px 16px; margin: 16px 0; }
+    .mail-fallback p { margin: 0 0 8px; }
+    .mail-to { font-weight: 700; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+    #mail-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
     @media (max-width: 520px) { .agent { flex-direction: column; text-align: center; } .agent-links { justify-content: center; flex-direction: column; } }
     .proof .agent-box { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 14px; border: 1px solid #D6E2E6; border-radius: 10px; }
     .proof .agent-box img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
@@ -251,11 +257,9 @@
               <label for="pay-bank">Bank name</label><input id="pay-bank" autocomplete="off">
               <label for="pay-type">Account type</label>
               <select id="pay-type"><option value="checking">Checking</option><option value="savings">Savings</option></select>
-              <label for="pay-routing">Routing number (9 digits)</label><input id="pay-routing" inputmode="numeric" maxlength="9" autocomplete="off">
-              <label for="pay-account">Account number</label><input id="pay-account" inputmode="numeric" maxlength="17" autocomplete="off">
-              <label for="pay-account2">Re-enter account number</label><input id="pay-account2" inputmode="numeric" maxlength="17" autocomplete="off">
+              <label for="pay-last4">Last 4 digits of the new account number</label><input id="pay-last4" inputmode="numeric" maxlength="4" autocomplete="off" style="max-width:160px">
               <label for="pay-day">Preferred payment day of the month (optional)</label><input id="pay-day" inputmode="numeric" maxlength="2" placeholder="e.g. 3">
-              <p class="hint">🔒 Your bank numbers are encrypted and only your agent can view them. They are never emailed.</p>
+              <p class="hint">🔒 For your security, please don't email your full routing or account numbers. Your agent will call you to get them.</p>
             </div>
 
             <div class="req-section" data-section="coverage" hidden>
@@ -280,11 +284,19 @@
             </div>
             <label for="req-notes">Anything else? (optional)</label>
             <textarea id="req-notes" rows="3" maxlength="500"></textarea>
-            <button type="submit" id="req-submit">Send request</button>
+            <button type="submit" id="req-submit">✉️ Continue in my email</button>
+            <p class="hint">This opens your email app with your request filled in, addressed to your agent with a copy to Alpine Fairview support. Just press send.</p>
           </form>
           <div id="req-done" hidden>
-            <h2 class="done-title">✅ Request sent</h2>
-            <p>Thank you! Andres will review it and contact you, usually within one business day. Some changes need your signature on a carrier form before they take effect.</p>
+            <h2 class="done-title">✉️ Your email is ready</h2>
+            <p>Your email app should now be open with your request filled in. <strong>Press send</strong> to finish. Your agent will contact you, usually within one business day. Some changes need your signature on a carrier form before they take effect.</p>
+            <div class="mail-fallback">
+              <p><strong>Email app didn't open?</strong> Copy your message and send it from your own email:</p>
+              <p class="mail-to" id="mail-to"></p>
+              <textarea id="mail-text" rows="8" readonly></textarea>
+              <button type="button" class="doc-btn" id="mail-copy">📋 Copy message</button>
+              <span class="share-done" id="mail-copied" hidden>Copied!</span>
+            </div>
             <button type="button" id="req-done-close">Done</button>
           </div>
         </div>
@@ -324,7 +336,6 @@
         'Royal Neighbors': '/carriers/royal_neighbors.png'
       };
       var lastData = null;
-      var session = null; // from the lookup; lets the request form act on this client's record
       var reqType = 'beneficiary';
       var PREVIOUS = { 60: true, 380: true }; // Lapsed / NSF, Declined
       var BROCHURES = {
@@ -378,7 +389,6 @@
         try {
           var data = await post({ dob: m + '/' + d + '/' + y, ssn4: ssn4 });
           $('ssn4').value = '';
-          session = data.session || null;
           renderPolicies(data);
           show('step-results');
         } catch (err) { setError('start-error', err.message); }
@@ -523,7 +533,6 @@
         $('agents').innerHTML = '';
         $('proof').innerHTML = '';
         lastData = null;
-        session = null;
         closeReq();
         closeDoc();
         setError('start-error');
@@ -608,47 +617,93 @@
         e.target.value = d.length > 4 ? d.slice(0, 2) + '/' + d.slice(2, 4) + '/' + d.slice(4) : d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
       });
       $('cov-for').addEventListener('change', function () { $('cov-family').hidden = this.value !== 'family'; });
-      ['pay-routing', 'pay-account', 'pay-account2', 'pay-day', 'ben-share'].forEach(function (id) {
+      ['pay-last4', 'pay-day', 'ben-share'].forEach(function (id) {
         $(id).addEventListener('input', function (e) { e.target.value = e.target.value.replace(/\D/g, ''); });
       });
 
-      $('req-form').addEventListener('submit', async function (e) {
+      // Requests are emailed from the client's own email app: to their agent, cc support.
+      // Nothing is sent to our server. Bank numbers are never put in the email (last 4 only).
+      var REQ_TITLES = { beneficiary: 'Beneficiary change', address: 'Address change', payment: 'Bank draft change', coverage: 'Request for more coverage' };
+      var REQ_ASKS = { beneficiary: 'a beneficiary change', address: 'an address change', payment: 'a change to my bank draft', coverage: 'more coverage' };
+      function policyLabel(p) { return (p.carrier || 'Policy') + ' policy ' + (p.policyNumber || '(number pending)'); }
+
+      $('req-form').addEventListener('submit', function (e) {
         e.preventDefault();
         setError('req-error');
         var v = function (id) { return $(id).value.trim(); };
-        var body = { session: session, type: reqType, phone: v('req-phone'), bestTime: v('req-time'), notes: v('req-notes') };
-        if (reqType === 'beneficiary' || reqType === 'payment') body.policyId = v('req-policy');
-        if (reqType === 'beneficiary') {
-          Object.assign(body, { action: v('ben-action'), role: v('ben-role'), firstName: v('ben-first'), lastName: v('ben-last'), relationship: v('ben-rel'), dob: v('ben-dob'), share: v('ben-share') });
-          if (!body.firstName || !body.lastName) return setError('req-error', "Please enter the beneficiary's first and last name.");
-          if (!body.relationship) return setError('req-error', 'Please enter their relationship to you.');
-          if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(body.dob)) return setError('req-error', "Please enter the beneficiary's date of birth as MM/DD/YYYY.");
-          var sh = parseInt(body.share, 10);
-          if (!(sh >= 1 && sh <= 100)) return setError('req-error', 'Please enter a share between 1 and 100%.');
-          if (body.phone.replace(/\D/g, '').length < 10) return setError('req-error', 'Please enter the best phone number to reach you.');
-        } else if (reqType === 'address') {
-          Object.assign(body, { street: v('addr-street'), city: v('addr-city'), state: v('addr-state'), zip: v('addr-zip'), email: v('addr-email') });
-          if (!body.street || !body.city || !body.state || body.zip.replace(/\D/g, '').length < 5) return setError('req-error', 'Please enter your full new address.');
-        } else if (reqType === 'payment') {
-          Object.assign(body, { holder: v('pay-holder'), bank: v('pay-bank'), accountType: v('pay-type'), routing: v('pay-routing'), account: v('pay-account'), accountConfirm: v('pay-account2'), draftDay: v('pay-day') });
-          if (!body.holder) return setError('req-error', "Please enter the name on the bank account.");
-          if (body.routing.length !== 9) return setError('req-error', 'The routing number is the 9-digit number at the bottom left of a check.');
-          if (body.account.length < 4) return setError('req-error', 'Please enter your account number.');
-          if (body.account !== body.accountConfirm) return setError('req-error', "The account numbers don't match. Please re-enter them.");
-        } else if (reqType === 'coverage') {
-          Object.assign(body, { amount: v('cov-amount'), forWhom: v('cov-for') === 'family' ? 'family' : 'me', familyName: v('cov-fname'), familyRelationship: v('cov-frel') });
+        var policies = (lastData && lastData.policies) || [];
+        var policy = null;
+        if (reqType === 'beneficiary' || reqType === 'payment') {
+          var pid = v('req-policy');
+          policy = policies.filter(function (p) { return String(p.id) === pid; })[0] || null;
         }
-        var btn = $('req-submit'); btn.disabled = true; btn.textContent = 'Sending…';
-        try {
-          var res = await fetch('/.netlify/functions/my-policy-request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-          var d = {}; try { d = await res.json(); } catch (x) {}
-          if (!res.ok) throw new Error(d.error || 'Something went wrong. Please call us at 773-800-0116.');
-          ['pay-routing', 'pay-account', 'pay-account2'].forEach(function (id) { $(id).value = ''; });
-          $('req-form').hidden = true; $('req-done').hidden = false;
-        } catch (err) {
-          setError('req-error', err.message);
-          $('req-modal').querySelector('.req-body').scrollTop = 0;
-        } finally { btn.disabled = false; btn.textContent = 'Send request'; }
+        var phone = v('req-phone'), lines = [];
+
+        if (reqType === 'beneficiary') {
+          var first = v('ben-first'), last = v('ben-last'), rel = v('ben-rel'), bdob = v('ben-dob'), share = parseInt(v('ben-share'), 10);
+          if (!first || !last) return setError('req-error', "Please enter the beneficiary's first and last name.");
+          if (!rel) return setError('req-error', 'Please enter their relationship to you.');
+          if (!/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(bdob)) return setError('req-error', "Please enter the beneficiary's date of birth as MM/DD/YYYY.");
+          if (!(share >= 1 && share <= 100)) return setError('req-error', 'Please enter a share between 1 and 100%.');
+          if (phone.replace(/\D/g, '').length < 10) return setError('req-error', 'Please enter the best phone number to reach you.');
+          lines.push('What I want to do: ' + (v('ben-action') === 'add' ? 'Add another beneficiary' : 'Replace my current beneficiary'),
+            (v('ben-role') === 'contingent' ? 'Contingent' : 'Primary') + ' beneficiary: ' + first + ' ' + last,
+            'Relationship to me: ' + rel, 'Their date of birth: ' + bdob, 'Share: ' + share + '%');
+        } else if (reqType === 'address') {
+          var street = v('addr-street'), city = v('addr-city'), state = v('addr-state'), zip = v('addr-zip');
+          if (!street || !city || !state || zip.replace(/\D/g, '').length < 5) return setError('req-error', 'Please enter your full new address.');
+          lines.push('New address: ' + street + ', ' + city + ', ' + state + ' ' + zip);
+          if (v('addr-email')) lines.push('New email: ' + v('addr-email'));
+          lines.push('Please update this on all of my policies.');
+        } else if (reqType === 'payment') {
+          var holder = v('pay-holder'), last4 = v('pay-last4');
+          if (!holder) return setError('req-error', 'Please enter the name on the bank account.');
+          if (!/^\d{4}$/.test(last4)) return setError('req-error', 'Please enter the last 4 digits of the new account number.');
+          lines.push('Name on the account: ' + holder, 'Bank: ' + (v('pay-bank') || 'not given'),
+            'Account type: ' + (v('pay-type') === 'savings' ? 'Savings' : 'Checking'), 'New account number ends in: ' + last4);
+          if (v('pay-day')) lines.push('Preferred payment day: day ' + v('pay-day') + ' of each month');
+          lines.push('For security I have not included my full account numbers. Please call me to get them.');
+        } else if (reqType === 'coverage') {
+          lines.push('Additional coverage I would like: ' + (v('cov-amount') || "Not sure, let's talk"));
+          if (v('cov-for') === 'family') {
+            lines.push('For: A family member' + (v('cov-fname') ? ', ' + v('cov-fname') : '') + (v('cov-frel') ? ' (' + v('cov-frel') + ')' : ''));
+          } else lines.push('For: Me');
+        }
+
+        // Policy-specific requests go to that policy's agent; the rest go to all of the client's agents.
+        var agents = policy ? [agentFor(policy)] : (((lastData && lastData.agents) || []).length ? lastData.agents : [DEFAULT_AGENT]);
+        var to = agents.map(function (a) { return a.email; }).filter(Boolean);
+        if (!to.length) to = [SUPPORT_EMAIL];
+        var cc = to.indexOf(SUPPORT_EMAIL) === -1 ? [SUPPORT_EMAIL] : [];
+        var name = (lastData && lastData.fullName) || '';
+        var title = REQ_TITLES[reqType];
+        var policyLine = policy ? policyLabel(policy) : (policies.length ? policies.map(policyLabel).join('; ') : '');
+        var body = ['Hi ' + agents.map(function (a) { return a.name.split(' ')[0]; }).join(' and ') + ',', '',
+          'I would like to request ' + REQ_ASKS[reqType] + '.', ''];
+        if (policyLine) body.push((policy ? 'Policy: ' : 'My policies: ') + policyLine);
+        body = body.concat(lines);
+        if (phone) body.push('Best phone number: ' + phone);
+        if (v('req-time')) body.push('Best time to call: ' + v('req-time'));
+        if (v('req-notes')) body.push('', v('req-notes'));
+        body.push('', 'Thank you,', name || '', '', '(Sent from My Policy at alpinefairview.com)');
+        var subject = title + (name ? ' — ' + name : '') + (policy ? ' (' + policyLabel(policy) + ')' : '');
+        var text = body.join('\n');
+
+        $('mail-to').textContent = 'To: ' + to.join(', ') + (cc.length ? '   Cc: ' + cc.join(', ') : '') + '\nSubject: ' + subject;
+        $('mail-text').value = text;
+        $('mail-copied').hidden = true;
+        $('pay-last4').value = '';
+        $('req-form').hidden = true; $('req-done').hidden = false;
+        $('req-modal').querySelector('.req-body').scrollTop = 0;
+        location.href = 'mailto:' + to.map(encodeURIComponent).join(',') +
+          '?' + (cc.length ? 'cc=' + encodeURIComponent(cc.join(',')) + '&' : '') +
+          'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+      });
+      $('mail-copy').addEventListener('click', function () {
+        var t = $('mail-to').textContent + '\n\n' + $('mail-text').value;
+        var done = function () { $('mail-copied').hidden = false; };
+        if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, function () { $('mail-text').select(); document.execCommand('copy'); done(); });
+        else { $('mail-text').select(); document.execCommand('copy'); done(); }
       });
 
       // Share: plain-text summary a client can send to family. No DOB/SSN, nothing beyond what's on the card.
