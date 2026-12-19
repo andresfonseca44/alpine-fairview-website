@@ -193,18 +193,7 @@
         </div>
       </div>
 
-      <div class="agent">
-        <img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca" width="96" height="96">
-        <div>
-          <div class="agent-label">Your agent</div>
-          <div class="agent-name">Andres Fonseca</div>
-          <div class="agent-title">Broker Manager, Alpine Fairview</div>
-          <div class="agent-links">
-            <a href="tel:7738000116">📞 773-800-0116</a>
-            <a href="mailto:andres@alpinefairview.com">✉️ andres@alpinefairview.com</a>
-          </div>
-        </div>
-      </div>
+      <div id="agents"></div>
       <button type="button" class="link" id="signout">Sign out</button>
     </section>
 
@@ -411,8 +400,28 @@
         return dt ? fmtDate(dt) : s;
       }
 
+      // Agent cards come from the server: one per CRM account the client's policies are in.
+      var DEFAULT_AGENT = { id: 'af', name: 'Andres Fonseca', title: 'Broker Manager, Alpine Fairview', phone: '773-800-0116', email: 'andres@alpinefairview.com', photo: '/agents/andres-fonseca.jpg' };
+      function agentFor(p) {
+        var list = (lastData && lastData.agents) || [];
+        for (var i = 0; i < list.length; i++) if (p && list[i].id === p.agentId) return list[i];
+        return list[0] || DEFAULT_AGENT;
+      }
+      function agentCard(a) {
+        return '<div class="agent">' +
+          (a.photo ? '<img src="' + esc(a.photo) + '" alt="' + esc(a.name) + '" width="96" height="96">' : '') +
+          '<div><div class="agent-label">Your agent</div>' +
+          '<div class="agent-name">' + esc(a.name) + '</div>' +
+          (a.title ? '<div class="agent-title">' + esc(a.title) + '</div>' : '') +
+          '<div class="agent-links">' +
+          (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '">📞 ' + esc(a.phone) + '</a>' : '') +
+          (a.email ? '<a href="mailto:' + esc(a.email) + '">✉️ ' + esc(a.email) + '</a>' : '') +
+          '</div></div></div>';
+      }
+
       function renderPolicies(data) {
         lastData = data;
+        $('agents').innerHTML = ((data.agents && data.agents.length) ? data.agents : [DEFAULT_AGENT]).map(agentCard).join('');
         $('hello').textContent = data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy';
         var list = data.policies || [];
         if (!list.length) {
@@ -503,6 +512,7 @@
       function reset() {
         ['dob-m', 'dob-d', 'dob-y', 'ssn4'].forEach(function (id) { $(id).value = ''; });
         $('policies').innerHTML = '';
+        $('agents').innerHTML = '';
         $('proof').innerHTML = '';
         lastData = null;
         session = null;
@@ -635,6 +645,7 @@
 
       // Share: plain-text summary a client can send to family. No DOB/SSN, nothing beyond what's on the card.
       function shareText(p) {
+        var ag = agentFor(p);
         var lines = [
           'Here are my life insurance details, in case you ever need them:',
           '',
@@ -646,8 +657,8 @@
           'Status: ' + p.status,
           '',
           'If anything happens to me, contact my agent:',
-          'Andres Fonseca, Alpine Fairview',
-          '773-800-0116 · andres@alpinefairview.com'
+          ag.name + ', Alpine Fairview',
+          [ag.phone, ag.email].filter(Boolean).join(' · ') || '773-800-0116'
         ];
         return lines.join('\n');
       }
@@ -676,6 +687,7 @@
       function printProof(p) {
         var today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         var row = function (k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
+        var ag = agentFor(p);
         $('proof').innerHTML =
           '<div class="proof-head"><img src="/logo-dark.png" alt="Alpine Fairview Insurance Group">' +
           (LOGOS[p.carrier] ? '<img class="carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '<strong>' + esc(p.carrier || '') + '</strong>') +
@@ -694,8 +706,9 @@
           row('Submitted', date(p.submittedDate)) +
           row('Policy start date', p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') +
           '</table>' +
-          '<div class="agent-box"><img src="/agents/andres-fonseca.jpg" alt="Andres Fonseca">' +
-          '<div><strong>Your agent: Andres Fonseca</strong>, Broker Manager<br>773-800-0116 &middot; andres@alpinefairview.com &middot; alpinefairview.com</div></div>' +
+          '<div class="agent-box">' + (ag.photo ? '<img src="' + esc(ag.photo) + '" alt="' + esc(ag.name) + '">' : '') +
+          '<div><strong>Your agent: ' + esc(ag.name) + '</strong>' + (ag.title ? ', ' + esc(ag.title.replace(/, Alpine Fairview$/, '')) : '') + '<br>' +
+          [ag.phone, ag.email, 'alpinefairview.com'].filter(Boolean).map(esc).join(' &middot; ') + '</div></div>' +
           '<p class="fine">This summary is provided by Alpine Fairview Insurance Group as a courtesy, based on our records as of the date above. ' +
           'It is not an insurance contract and does not change any terms of your coverage. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
           ' are the official record of your coverage.</p>';

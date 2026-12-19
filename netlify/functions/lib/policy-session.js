@@ -15,13 +15,14 @@ function secret() {
 
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
 
-function signSession(leadUids) {
-  const payload = b64(JSON.stringify({ u: leadUids, exp: Date.now() + SESSION_TTL_MS }));
+function signSession(refs) {
+  const payload = b64(JSON.stringify({ u: refs, exp: Date.now() + SESSION_TTL_MS }));
   const sig = b64(crypto.createHmac('sha256', secret()).update(payload).digest());
   return `${payload}.${sig}`;
 }
 
-// Returns the lead uids, or null if the token is missing, forged or expired.
+// Returns [{ a: accountId, u: leadUid }], or null if the token is missing,
+// forged or expired. (Older tokens held bare uids from Andres's account.)
 function verifySession(token) {
   const [payload, sig] = String(token || '').split('.');
   if (!payload || !sig) return null;
@@ -31,7 +32,7 @@ function verifySession(token) {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     if (!Array.isArray(data.u) || !data.u.length || data.exp < Date.now()) return null;
-    return data.u;
+    return data.u.map((x) => (typeof x === 'string' ? { a: 'af', u: x } : x));
   } catch (_) { return null; }
 }
 

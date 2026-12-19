@@ -1,0 +1,56 @@
+// CRM accounts the client portal searches. Each is a separate Digital Senior
+// Benefits CRM login with its own API token (set in Netlify env vars).
+// A client is shown the agent of the CRM account their policy lives in, and
+// their change requests go to that account's CRM and email list.
+//
+// To add another agent: add an entry here, set its token env var in Netlify,
+// and put their photo in public/agents/.
+
+const ANDRES_EMAIL = 'andres@alpinefairview.com';
+
+const ACCOUNTS = [
+  {
+    id: 'af',
+    tokenEnv: 'DSB_MCP_TOKEN',
+    agent: {
+      name: 'Andres Fonseca',
+      title: 'Broker Manager, Alpine Fairview',
+      phone: '773-800-0116',
+      email: ANDRES_EMAIL,
+      photo: '/agents/andres-fonseca.jpg'
+    },
+    notify: () => (process.env.MY_POLICY_NOTIFY_EMAIL || ANDRES_EMAIL).split(',')
+  },
+  {
+    id: 'ty',
+    tokenEnv: 'DSB_MCP_TOKEN_TY',
+    agent: {
+      name: 'Ty Odle',
+      title: 'Licensed Agent, Alpine Fairview',
+      phone: '(805) 340-6900',
+      email: 'tysinsurance@gmail.com',
+      photo: null   // add e.g. '/agents/ty-odle.jpg' once there's a photo
+    },
+    // Requests from Ty's clients go to Ty and Andres.
+    notify() { return [ANDRES_EMAIL, this.agent.email].filter(Boolean); }
+  }
+];
+
+const token = (acct) => (process.env[acct.tokenEnv] || '').trim();
+
+// Accounts that have a token configured.
+const activeAccounts = () => ACCOUNTS.filter((a) => token(a));
+
+const accountById = (id) => ACCOUNTS.find((a) => a.id === id) || null;
+
+// Agent details safe to send to the browser (no nulls).
+function publicAgent(acct) {
+  const a = acct.agent;
+  const out = { id: acct.id, name: a.name, title: a.title };
+  if (a.phone) out.phone = a.phone;
+  if (a.email) out.email = a.email;
+  if (a.photo) out.photo = a.photo;
+  return out;
+}
+
+module.exports = { ACCOUNTS, activeAccounts, accountById, token, publicAgent };

@@ -3,8 +3,9 @@
 
 const AGENT_EMAIL = process.env.MY_POLICY_NOTIFY_EMAIL || 'andres@alpinefairview.com';
 
-async function sendAgentEmail(subject, text) {
-  const to = AGENT_EMAIL.split(',').map((s) => s.trim()).filter(Boolean);
+// `to` is an optional list of addresses; defaults to AGENT_EMAIL.
+async function sendAgentEmail(subject, text, to) {
+  to = (to && to.length ? to : AGENT_EMAIL.split(',')).map((s) => String(s).trim()).filter(Boolean);
 
   if (process.env.RESEND_API_KEY) {
     const res = await fetch('https://api.resend.com/emails', {

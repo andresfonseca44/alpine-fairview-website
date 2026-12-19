@@ -3,8 +3,8 @@
 // POST { session, type, ...fields }
 //   type: "beneficiary" | "address" | "payment" | "coverage"
 // The session comes from a successful /my-policy lookup (30-minute token).
-// Each request is added as a note on the client's CRM record and emailed to
-// the agent. Bank account and routing numbers are NEVER put in the note or
+// Each request is added as a note on the client's record in the CRM account
+// the policy lives in, and emailed to that account's people (lib/accounts.js). Bank account and routing numbers are NEVER put in the note or
 // email: they are encrypted and stored, and the agent views them once on
 // /payment-requests (password protected), after which they are deleted.
 // ==========================================================================
@@ -14,6 +14,7 @@ const { connectLambda, getStore } = require('@netlify/blobs');
 const { callTool } = require('./lib/crm');
 const { verifySession } = require('./lib/policy-session');
 const { sendAgentEmail } = require('./lib/notify');
+const { accountById, token } = require('./lib/accounts');
 const { seal, vaultEnabled } = require('./lib/vault');
 
 const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
@@ -59,16 +60,16 @@ exports.handler = async (event) => {
   let b;
   try { b = JSON.parse(event.body || '{}'); } catch (_) { return json(400, { error: 'Bad request' }); }
 
-  let uids;
-  try { uids = verifySession(b.session); } catch (_) { uids = null; }
-  if (!uids) return json(401, { error: 'Your session has expired. Please look up your policy again, then resend your request.' });
+  let refs;
+  try { refs = verifySession(b.session); } catch (_) { refs = null; }
+  if (!refs) return json(401, { error: 'Your session has expired. Please look up your policy again, then resend your request.' });
 
   const type = String(b.type || '');
   if (!TYPE_TITLES[type]) return json(400, { error: 'Bad request' });
 
   // Rate limit per client (session) and per device.
   const now = Date.now();
-  for (const key of [`req-rate/lead/${uids[0]}`, `req-rate/ip/${crypto.createHash('sha256').update(clientIp(event)).digest('hex')}`]) {
+  for (const key of [`req-rate/lead/${refs[0].u}`, `req-rate/ip/${crypto.createHash('sha256').update(clientIp(event)).digest('hex')}`]) {
     const cur = await store.get(key, { type: 'json' });
     const next = cur && cur.expires > now ? { count: cur.count + 1, expires: cur.expires } : { count: 1, expires: now + 3600000 };
     await store.setJSON(key, next);
@@ -77,26 +78,32 @@ exports.handler = async (event) => {
 
   try {
     // Load the client's record(s) so we know who they are and which policy they mean.
+    // Each entry: { acct, lead }. A client can have records in more than one CRM account.
     const leads = [];
-    for (const uid of uids) {
-      const res = await callTool('leads_get', { lead_uid: uid });
-      if (res.data) leads.push(res.data);
+    for (const ref of refs) {
+      const acct = accountById(ref.a);
+      if (!acct || !token(acct)) continue;
+      const res = await callTool('leads_get', { lead_uid: ref.u }, token(acct));
+      if (res.data) leads.push({ acct, lead: res.data });
     }
     if (!leads.length) return json(401, { error: 'Please look up your policy again.' });
 
-    const carriersRes = await callTool('carriers_list', {});
-    const carriers = {};
-    (carriersRes.data || []).forEach((c) => { carriers[c.id] = c.carrier; });
-
-    let lead = leads[0];
+    // Policy ids from the page look like "<account>-<id>", e.g. "af-77".
+    let { acct, lead } = leads[0];
     let policy = null;
     if (b.policyId != null && b.policyId !== '') {
-      for (const l of leads) {
-        const p = (l.policies || []).find((x) => String(x.id) === String(b.policyId));
-        if (p) { policy = p; lead = l; break; }
+      const m = String(b.policyId).match(/^([a-z]+)-(\d+)$/);
+      for (const l of m ? leads : []) {
+        if (l.acct.id !== m[1]) continue;
+        const p = (l.lead.policies || []).find((x) => String(x.id) === m[2]);
+        if (p) { policy = p; acct = l.acct; lead = l.lead; break; }
       }
       if (!policy) return json(400, { error: 'Please choose one of your policies.' });
     }
+
+    const carriersRes = await callTool('carriers_list', {}, token(acct));
+    const carriers = {};
+    (carriersRes.data || []).forEach((c) => { carriers[c.id] = c.carrier; });
     const policyLabel = policy
       ? `${carriers[policy.carrier_id] || 'Carrier'} policy ${policy.policy_number || '(number pending)'}`
       : 'All policies';
@@ -142,7 +149,7 @@ exports.handler = async (event) => {
       const meta = {
         id: storedPaymentId, createdAt: new Date().toISOString(),
         client: lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim(),
-        leadUid: lead.lead_uid, policy: policyLabel,
+        leadUid: lead.lead_uid, policy: policyLabel, agent: acct.agent.name,
         bank, accountType: acctType, routingMasked: mask(routing), accountMasked: mask(account), draftDay
       };
       await store.setJSON(`payments/${storedPaymentId}`, { meta, sealed: seal({ holder, bank, accountType: acctType, routing, account, draftDay }) });
@@ -170,18 +177,19 @@ exports.handler = async (event) => {
 
     // 1) CRM note (needs the "Update leads" scope on the token). Don't fail the request if it can't be written.
     let noted = false;
-    try { await callTool('leads_add_note', { lead_uid: lead.lead_uid, note }); noted = true; }
+    try { await callTool('leads_add_note', { lead_uid: lead.lead_uid, note }, token(acct)); noted = true; }
     catch (e) { console.error('my-policy-request: CRM note failed:', e.message); }
 
     // 2) Email the agent.
     let emailed = false;
     try {
       await sendAgentEmail(`My Policy: ${title} — ${clientName}`, [
-        `${clientName} sent a request from alpinefairview.com/my-policy.`, '',
+        `${clientName} sent a request from alpinefairview.com/my-policy.`,
+        `Agent: ${acct.agent.name}`, '',
         `Request: ${title}`, `Policy: ${policyLabel}`, ...lines, '',
         `Client phone on file: ${lead.mobile || lead.phone || 'none'}`,
-        `CRM note added: ${noted ? 'yes' : 'NO — add it manually'}`
-      ].join('\n'));
+        `CRM note added (${acct.agent.name}'s CRM): ${noted ? 'yes' : 'NO — add it manually'}`
+      ].join('\n'), acct.notify());
       emailed = true;
     } catch (e) { console.error('my-policy-request: email failed:', e.message); }
 
