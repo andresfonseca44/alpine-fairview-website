@@ -18,7 +18,7 @@
 //
 // Env vars (set in Netlify):
 //   DSB_MCP_TOKEN        Andres's CRM API token (leads.read + meta.read scopes)
-//   DSB_MCP_TOKEN_TY     Ty Odel's CRM API token (same scopes)
+//   DSB_MCP_TOKEN_TY     Ty Odle's CRM API token (same scopes)
 //   DSB_MCP_URL          optional, defaults to https://mcp-api.crm.digitalseniorbenefits.com/
 // ==========================================================================
 

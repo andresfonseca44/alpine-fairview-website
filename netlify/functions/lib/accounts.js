@@ -25,11 +25,11 @@ const ACCOUNTS = [
     id: 'ty',
     tokenEnv: 'DSB_MCP_TOKEN_TY',
     agent: {
-      name: 'Ty Odel',
+      name: 'Ty Odle',
       title: 'Licensed Agent, Alpine Fairview',
-      phone: null,  // TODO: Ty's phone
-      email: null,  // TODO: Ty's email
-      photo: null   // TODO: /agents/ty-odel.jpg
+      phone: '(805) 340-6900',
+      email: 'tysinsurance@gmail.com',
+      photo: null   // add e.g. '/agents/ty-odle.jpg' once there's a photo
     },
     // Requests from Ty's clients go to Ty and Andres.
     notify() { return [ANDRES_EMAIL, this.agent.email].filter(Boolean); }
