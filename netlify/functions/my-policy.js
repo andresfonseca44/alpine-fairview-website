@@ -4,8 +4,9 @@
 // Benefits CRM, after proving who they are.
 //
 // POST { dob: "MM/DD/YYYY", ssn4 }
-//   -> if date of birth + last 4 of SSN match a client with a policy, returns
-//      ONLY whitelisted policy fields (never SSN, phone, notes, beneficiaries).
+//   -> if date of birth + last 4 of SSN match a client with a policy or a
+//      pre-approval, returns ONLY whitelisted fields (never SSN, phone, notes,
+//      beneficiaries).
 // How lookup works: an index of sha256(secret + DOB + SSN last 4) -> lead ids
 // is built from clients whose policies are visible (see CLIENT_STATUS), kept
 // in Netlify Blobs and refreshed every 10 minutes. Matches are then re-read
@@ -32,8 +33,7 @@ const MAX_TRIES_PER_DOB_PER_DAY = 20;
 const INDEX_MAX_AGE_MS = 10 * 60 * 1000;   // normal refresh
 const INDEX_MIN_AGE_MS = 60 * 1000;        // on a miss, rebuild at most once a minute
 
-// Only policies at these stages are shown to clients, with friendly labels.
-// Everything else (new lead, contact attempts, withdrawn, ...) stays hidden.
+// Policies at these stages are shown to clients, with friendly labels.
 const CLIENT_STATUS = {
   300: 'Application Sent for Signature',
   320: 'Submitted to Carrier',
@@ -43,6 +43,25 @@ const CLIENT_STATUS = {
   380: 'Declined',
   60: 'Payment Issue – Please Call Us'
 };
+
+// Leads still being worked (not sold yet) see their quote as a PRE-APPROVAL.
+// Not Interested (420-480), Do Not Call (500) and every Withdrawn status
+// (520-640: bogus, no contact, nurture, uninsurable, duplicate, test, deceased)
+// stay hidden.
+const PREAPPROVAL_STATUS = new Set([
+  20,  // New Lead
+  40,  // Contact Attempt 2
+  50,  // Contacted - Appt Set
+  55,  // Missed TV Call In
+  80,  // Contacted - Not Quoted
+  100, // Contact Attempt 3
+  110, // Contacted - Quoted
+  120, // Quoted - Send App Link
+  140, 160, 180, 200, 220, // Contact Attempts 4-8
+  240, 260, 280, // Cool Lead 1-3
+  290  // Live Transferred to Closer
+]);
+const PRE_LABEL = 'Pre-Approved';
 
 const headers = {
   'Content-Type': 'application/json',
@@ -76,7 +95,7 @@ function indexKey(acct, dob, ssn4) {
 
 async function buildIndex(acct) {
   const index = {};
-  const statuses = Object.keys(CLIENT_STATUS);
+  const statuses = [...Object.keys(CLIENT_STATUS), ...PREAPPROVAL_STATUS];
   const pages = await Promise.all(statuses.map(async (status) => {
     const rows = [];
     for (let offset = 0; offset < 10000; offset += 1000) {
@@ -135,6 +154,14 @@ async function productNames(acct) {
   return (productCache[acct.id] = map);
 }
 
+// Mode "10" is monthly in the CRM (every client policy today). Otherwise annual / 12.
+function monthlyOf(p) {
+  const modal = Number(p.modal_premium), annual = Number(p.annual_premium);
+  if (String(p.mode) === '10' && modal > 0) return modal;
+  if (annual > 0) return Math.round((annual / 12) * 100) / 100;
+  return null;
+}
+
 // The ONLY data that ever leaves the server.
 // Policy ids are sent as "<account>-<id>" so they stay unique across CRMs.
 function toClientPolicies(leads, carriers, products = {}, acctId = 'af') {
@@ -142,9 +169,33 @@ function toClientPolicies(leads, carriers, products = {}, acctId = 'af') {
   const seen = new Set();
   for (const lead of leads) {
     for (const p of lead.policies || []) {
-      const label = CLIENT_STATUS[p.status];
+      const pre = PREAPPROVAL_STATUS.has(Number(p.status));
+      const label = pre ? PRE_LABEL : CLIENT_STATUS[p.status];
       if (!label || seen.has(p.id)) continue;
       seen.add(p.id);
+      if (pre) {
+        // A quote only: no policy number or dates. Without a carrier or a price
+        // the quote isn't ready yet, and the page says so.
+        const carrier = carriers[p.carrier_id] || null;
+        const monthly = monthlyOf(p);
+        out.push({
+          id: `${acctId}-${p.id}`,
+          agentId: acctId,
+          preApproval: true,
+          quotePending: !carrier || monthly == null,
+          policyNumber: null,
+          carrier,
+          policyType: p.policy_type_name || null,
+          productName: products[p.product_id] || null,
+          coverageAmount: Number(p.face_amount) || null,
+          monthlyPremium: monthly,
+          submittedDate: null,
+          policyStartDate: null,
+          status: label,
+          statusCode: 0
+        });
+        continue;
+      }
       out.push({
         id: `${acctId}-${p.id}`,
         agentId: acctId,
@@ -154,8 +205,7 @@ function toClientPolicies(leads, carriers, products = {}, acctId = 'af') {
         productName: products[p.product_id] || null,
         coverageAmount: typeof p.face_amount === 'number' ? p.face_amount : (Number(p.face_amount) || null),
         // Mode "10" is monthly in the CRM (every client policy today). Otherwise fall back to annual / 12.
-        monthlyPremium: String(p.mode) === '10' && typeof p.modal_premium === 'number' ? p.modal_premium
-          : (typeof p.annual_premium === 'number' ? Math.round((p.annual_premium / 12) * 100) / 100 : null),
+        monthlyPremium: monthlyOf(p),
         submittedDate: p.sale_made_date ? p.sale_made_date.slice(0, 10) : null, // YYYY-MM-DD
         policyStartDate: p.premium_draft_date || null,                          // MM/DD/YYYY (CRM premium draft date)
         status: label,
@@ -224,10 +274,18 @@ exports.handler = async (event) => {
       return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
 
-    const policies = [];
+    let policies = [];
     for (const g of groups) {
       const [carriers, products] = await Promise.all([carrierNames(g.acct), productNames(g.acct)]);
       policies.push(...toClientPolicies(g.leads, carriers, products, g.acct.id));
+    }
+    // A client who already bought sees their policies, not leftover quotes.
+    if (policies.some((p) => !p.preApproval)) policies = policies.filter((p) => !p.preApproval);
+    // A finished quote hides blank quote records next to it.
+    if (policies.some((p) => p.preApproval && !p.quotePending)) policies = policies.filter((p) => !p.quotePending);
+    // Matched, but nothing the client may see (e.g. moved to Withdrawn since indexing).
+    if (!policies.length) {
+      return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
     const firstName = (leads[0].first_name || '').split(' ')[0];
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
@@ -242,4 +300,4 @@ exports.handler = async (event) => {
 };
 
 // Exposed for local tests only.
-exports._test = { normDob, toClientPolicies, parseMcpResponse };
+exports._test = { normDob, toClientPolicies, parseMcpResponse, PREAPPROVAL_STATUS };
