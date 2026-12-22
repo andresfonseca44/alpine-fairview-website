@@ -25,7 +25,6 @@
 const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
 const { callTool, parseMcpResponse } = require('./lib/crm');
-const { signSession } = require('./lib/policy-session');
 const { activeAccounts, token, publicAgent } = require('./lib/accounts');
 
 const MAX_TRIES_PER_IP_PER_HOUR = 20;
@@ -234,8 +233,7 @@ exports.handler = async (event) => {
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
     return json(200, {
       success: true, firstName, fullName, policies,
-      agents: groups.map((g) => publicAgent(g.acct)),
-      session: signSession(groups.flatMap((g) => g.leads.map((l) => ({ a: g.acct.id, u: l.lead_uid }))))
+      agents: groups.map((g) => publicAgent(g.acct))
     });
   } catch (err) {
     console.error('my-policy error:', err.message);

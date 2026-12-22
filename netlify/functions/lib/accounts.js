@@ -1,7 +1,7 @@
 // CRM accounts the client portal searches. Each is a separate Digital Senior
 // Benefits CRM login with its own API token (set in Netlify env vars).
-// A client is shown the agent of the CRM account their policy lives in, and
-// their change requests go to that account's CRM and email list.
+// A client is shown the agent of the CRM account their policy lives in; their
+// change requests are emailed (from the client's own email app) to that agent.
 //
 // To add another agent: add an entry here, set its token env var in Netlify,
 // and put their photo in public/agents/.
@@ -18,8 +18,7 @@ const ACCOUNTS = [
       phone: '773-800-0116',
       email: ANDRES_EMAIL,
       photo: '/agents/andres-fonseca.jpg'
-    },
-    notify: () => (process.env.MY_POLICY_NOTIFY_EMAIL || ANDRES_EMAIL).split(',')
+    }
   },
   {
     id: 'ty',
@@ -30,9 +29,7 @@ const ACCOUNTS = [
       phone: '(805) 340-6900',
       email: 'tysinsurance@gmail.com',
       photo: null   // add e.g. '/agents/ty-odle.jpg' once there's a photo
-    },
-    // Requests from Ty's clients go to Ty and Andres.
-    notify() { return [ANDRES_EMAIL, this.agent.email].filter(Boolean); }
+    }
   }
 ];
 
