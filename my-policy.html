@@ -87,23 +87,50 @@
     .card-actions .doc-btn { margin-top: 0; }
     #proof { display: none; }
     @media print {
-      @page { size: letter; margin: 0.6in; }
+      @page { size: letter; margin: 0.45in; }
       body.printing-proof > *:not(#proof) { display: none !important; }
       body.printing-proof #proof { display: block; }
       body { background: #fff; }
     }
-    .proof { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1F2D30; font-size: 13pt; }
-    .proof-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0B3C2A; padding-bottom: 14px; }
-    .proof-head img { height: 46px; }
-    .proof-head .carrier-logo { margin: 0; height: 56px; }
-    .proof h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 30pt; color: #0B3C2A; margin: 24px 0 4px; }
-    .proof .sub { color: #5B6B6E; margin: 0 0 22px; font-size: 11pt; }
-    .proof table { width: 100%; border-collapse: collapse; }
-    .proof th, .proof td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #D6E2E6; vertical-align: top; }
-    .proof th { width: 40%; color: #5B6B6E; font-weight: 600; font-size: 11pt; text-transform: uppercase; letter-spacing: .04em; }
-    .proof td { font-weight: 600; }
-    .proof .fine { margin-top: 26px; font-size: 9.5pt; color: #5B6B6E; line-height: 1.5; }
-    .proof .contact { margin-top: 18px; font-size: 11pt; }
+    .proof { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #1F2D30; font-size: 10.5pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .proof * { box-sizing: border-box; }
+    .pf-band { display: flex; justify-content: space-between; align-items: center; background: #0B3C2A; color: #fff; padding: 18px 22px; border-radius: 14px 14px 0 0; }
+    .pf-band img.pf-logo { height: 38px; }
+    .pf-band .pf-tag { text-align: right; font-size: 9pt; letter-spacing: .14em; text-transform: uppercase; color: #9FE8C9; font-weight: 700; }
+    .pf-band .pf-tag span { display: block; letter-spacing: 0; text-transform: none; color: #fff; font-weight: 500; font-size: 9.5pt; margin-top: 2px; }
+    .pf-accent { height: 6px; background: linear-gradient(90deg, #2EE59D, #0B3C2A); }
+    .pf-hero { display: flex; gap: 18px; align-items: stretch; padding: 14px 4px 2px; }
+    .pf-hero-main { flex: 1; }
+    .pf-hero h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 26pt; line-height: 1.05; color: #0B3C2A; margin: 0 0 6px; }
+    .pf-hero .pf-insured { font-size: 12.5pt; margin: 0 0 10px; }
+    .pf-pill { display: inline-block; font-size: 9pt; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: #E3F9EF; color: #0B3C2A; border: 1px solid #9FE8C9; }
+    .pf-amount { min-width: 210px; text-align: center; background: #F1F8F5; border: 2px solid #0B3C2A; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
+    .pf-amount .pf-carrier-logo { max-height: 40px; max-width: 150px; margin: 0 auto 8px; object-fit: contain; }
+    .pf-amount small { display: block; font-size: 8.5pt; letter-spacing: .1em; text-transform: uppercase; color: #5B6B6E; font-weight: 700; }
+    .pf-amount strong { display: block; font-size: 28pt; color: #0B3C2A; line-height: 1.1; margin: 2px 0; }
+    .pf-amount span { font-size: 9pt; color: #5B6B6E; }
+    .pf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin: 12px 0 0; border: 1px solid #D6E2E6; border-radius: 12px; overflow: hidden; }
+    .pf-grid div { padding: 8px 14px; border-right: 1px solid #D6E2E6; border-bottom: 1px solid #D6E2E6; }
+    .pf-grid div:nth-child(3n) { border-right: 0; }
+    .pf-grid div:nth-last-child(-n+3) { border-bottom: 0; }
+    .pf-grid dt { font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #5B6B6E; font-weight: 700; margin: 0; }
+    .pf-grid dd { margin: 2px 0 0; font-weight: 700; font-size: 10.5pt; }
+    .pf-h3 { font-size: 12.5pt; color: #0B3C2A; margin: 12px 0 6px; display: flex; align-items: center; gap: 8px; }
+    .pf-h3::after { content: ''; flex: 1; height: 1px; background: #D6E2E6; }
+    .pf-guarantees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .pf-g { display: flex; gap: 10px; align-items: flex-start; background: #F7FAFB; border: 1px solid #E2ECEF; border-radius: 10px; padding: 8px 10px; }
+    .pf-g svg { flex: none; width: 30px; height: 30px; }
+    .pf-g b { display: block; color: #0B3C2A; font-size: 10pt; }
+    .pf-g p { margin: 1px 0 0; font-size: 8.8pt; color: #3D4F53; line-height: 1.35; }
+    .pf-note { margin-top: 8px; background: #FFF8E6; border: 1px solid #F0D58A; border-radius: 10px; padding: 9px 12px; font-size: 8.8pt; }
+    .pf-contacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pf-box { border: 1px solid #D6E2E6; border-radius: 12px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; }
+    .pf-box img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; flex: none; }
+    .pf-box small { display: block; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: #5B6B6E; font-weight: 700; }
+    .pf-box strong { display: block; font-size: 11pt; color: #0B3C2A; }
+    .pf-box .pf-big { font-size: 14pt; font-weight: 800; color: #0B3C2A; }
+    .pf-box span { font-size: 9pt; color: #3D4F53; }
+    .pf-fine { margin: 10px 0 0; font-size: 7.8pt; color: #5B6B6E; line-height: 1.45; }
     .agent { display: flex; gap: 20px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-top: 18px; }
     .agent img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
     .agent-label { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
@@ -119,8 +146,6 @@
     .mail-to { font-weight: 700; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
     #mail-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
     @media (max-width: 520px) { .agent { flex-direction: column; text-align: center; } .agent-links { justify-content: center; flex-direction: column; } }
-    .proof .agent-box { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 14px; border: 1px solid #D6E2E6; border-radius: 10px; }
-    .proof .agent-box img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
     .share-panel { margin-top: 16px; padding: 16px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
     .share-panel p { margin: 0 0 12px; font-size: 16px; }
     .share-opts { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -747,33 +772,79 @@
       }
 
       // Proof of policy: one clean page, printed or saved as PDF from the print dialog.
+      // Customer service numbers for policyholders, from the "Carrier Contact Directory" (May 2026).
+      var CARRIER_SERVICE = {
+        'Aflac': { phone: '1-800-264-4000', label: 'Policyholder Services' },
+        'AIG': { phone: '(844) 452-3832', label: 'Client Services (Corebridge Financial, formerly AIG)' },
+        'Corebridge Financial': { phone: '(844) 452-3832', label: 'Client Services' },
+        'American Amicable': { phone: '(800) 736-7311', label: 'Client Experience, ext. 117' },
+        'CICA Life': { phone: '(877) 282-7127', label: 'Policyholder Services' },
+        'Gerber Life': { phone: '(800) 285-7706', label: 'Customer Care' },
+        'Guarantee Trust Life': { phone: '1-800-338-7452', label: 'Client Support · Mon–Thu 7AM–5PM, Fri 8AM–12PM' },
+        'Mutual of Omaha': { phone: '1-800-775-6000', label: 'Client Support' },
+        'Royal Neighbors': { phone: '1-800-770-4561', label: 'Member Services, option 7' },
+        'Transamerica': { phone: '800-797-2643', label: 'Customer Care · Mon–Fri 9AM–6PM ET' }
+      };
+      // Simple line icons for the guarantees.
+      function icon(path) {
+        return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#0B3C2A"/>' +
+          '<g fill="none" stroke="#2EE59D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</g></svg>';
+      }
+      var GUARANTEES = [
+        ['Tax-free benefit', 'The death benefit is generally paid to your beneficiaries free of federal income tax.', '<rect x="8" y="11" width="16" height="10" rx="2"/><circle cx="16" cy="16" r="2.5"/>'],
+        ['Your rate is locked', 'Your monthly payment is guaranteed never to go up, no matter your age or health.', '<rect x="10" y="15" width="12" height="9" rx="2"/><path d="M12.5 15v-3a3.5 3.5 0 0 1 7 0v3"/>'],
+        ['Never expires', 'Coverage lasts your whole life as long as payments are made. No renewals, no end date.', '<path d="M11.5 16c0-2 1.6-3.5 3.3-3.5 3 0 4.4 7 7.4 7 1.8 0 3.3-1.5 3.3-3.5S24 12.5 22.2 12.5c-3 0-4.4 7-7.4 7-1.7 0-3.3-1.5-3.3-3.5z" transform="translate(-2.5 0)"/>'],
+        ['Benefit never decreases', 'Your coverage amount is guaranteed and does not shrink as you get older.', '<path d="M16 8l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8v-5z"/><path d="M13 16l2 2 4-4"/>'],
+        ["Can't be canceled", 'Your carrier cannot cancel or change your policy because your health changes.', '<path d="M16 23s-7-4.2-7-9a3.8 3.8 0 0 1 7-2 3.8 3.8 0 0 1 7 2c0 4.8-7 9-7 9z"/>'],
+        ['Builds cash value', 'Whole life policies build cash value over time, guaranteed by the carrier.', '<path d="M9 21l5-5 3 3 6-7"/><path d="M19 12h4v4"/>']
+      ];
+
       function printProof(p) {
         var today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-        var row = function (k, v) { return '<tr><th>' + k + '</th><td>' + v + '</td></tr>'; };
+        var cell = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
         var ag = agentFor(p);
+        var svc = CARRIER_SERVICE[p.carrier];
+        var graded = /graded|guaranteed issue|\bGI\b|\bROP\b/i.test(p.productName || '');
+        var insured = esc(lastData.fullName || lastData.firstName || '');
+        // Only an in-force policy "has" coverage; earlier stages are worded honestly.
+        var code = Number(p.statusCode);
+        var inForce = code === 400;
+        var verb = inForce ? 'has' : (code === 340 || code === 360 ? 'has been approved for' : 'has applied for');
         $('proof').innerHTML =
-          '<div class="proof-head"><img src="/logo-dark.png" alt="Alpine Fairview Insurance Group">' +
-          (LOGOS[p.carrier] ? '<img class="carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '<strong>' + esc(p.carrier || '') + '</strong>') +
+          '<div class="pf-band"><img class="pf-logo" src="/logo-white.png" alt="Alpine Fairview Insurance Group">' +
+          '<div class="pf-tag">Proof of Coverage<span>Prepared ' + esc(today) + '</span></div></div>' +
+          '<div class="pf-accent"></div>' +
+          '<div class="pf-hero"><div class="pf-hero-main">' +
+          '<h2>Whole life insurance,<br>for life.</h2>' +
+          '<p class="pf-insured">This confirms that <strong>' + insured + '</strong> ' + verb + ' a whole life insurance policy with <strong>' + esc(p.carrier || 'their carrier') + '</strong>, arranged through Alpine Fairview Insurance Group.</p>' +
+          '<span class="pf-pill">Status: ' + esc(p.status) + '</span></div>' +
+          '<div class="pf-amount">' + (LOGOS[p.carrier] ? '<img class="pf-carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '') +
+          '<small>Coverage amount</small><strong>' + dollars(p.coverageAmount) + '</strong><span>paid to your beneficiaries</span></div></div>' +
+          '<dl class="pf-grid">' +
+          cell('Insured', insured) +
+          cell('Insurance carrier', esc(p.carrier || '—')) +
+          cell('Policy number', esc(p.policyNumber || 'Pending from carrier')) +
+          cell('Product', esc(p.productName || p.policyType || '—')) +
+          cell('Monthly payment', money(p.monthlyPremium)) +
+          cell('Policy start date', p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') +
+          '</dl>' +
+          '<div class="pf-h3">' + (inForce ? 'Your whole life guarantees' : 'Your whole life guarantees, once your policy is in force') + '</div>' +
+          '<div class="pf-guarantees">' + GUARANTEES.map(function (g) {
+            return '<div class="pf-g">' + icon(g[2]) + '<div><b>' + g[0] + '</b><p>' + g[1] + '</p></div></div>';
+          }).join('') + '</div>' +
+          (graded ? '<div class="pf-note"><strong>About your waiting period:</strong> your plan has a 2-year waiting period. If death from natural causes happens in the first 2 years, the carrier generally pays back the premiums paid plus interest instead of the full amount. Accidental death is generally covered in full from day one. After 2 years, the full coverage amount is paid. Your policy documents have the exact terms.</div>' : '') +
+          '<div class="pf-h3">Who to call</div>' +
+          '<div class="pf-contacts">' +
+          '<div class="pf-box"><div><small>' + esc(p.carrier || 'Carrier') + ' customer service</small>' +
+          (svc ? '<div class="pf-big">' + esc(svc.phone) + '</div><span>' + esc(svc.label) + '. Have your policy number ready.</span>'
+               : '<strong>Call your agent</strong><span>We will connect you with your carrier.</span>') + '</div></div>' +
+          '<div class="pf-box">' + (ag.photo ? '<img src="' + esc(ag.photo) + '" alt="' + esc(ag.name) + '">' : '') +
+          '<div><small>Your agent</small><strong>' + esc(ag.name) + '</strong>' +
+          '<span>' + [ag.phone, ag.email].filter(Boolean).map(esc).join(' · ') + '</span></div></div>' +
           '</div>' +
-          '<h2>Proof of Policy</h2>' +
-          '<p class="sub">Prepared ' + esc(today) + ' by Alpine Fairview Insurance Group</p>' +
-          '<table>' +
-          row('Insured', esc(lastData.fullName || lastData.firstName || '')) +
-          row('Insurance carrier', esc(p.carrier || '—')) +
-          (p.productName ? row('Product', esc(p.productName)) : '') +
-          (p.policyType ? row('Policy type', esc(p.policyType)) : '') +
-          row('Coverage amount', dollars(p.coverageAmount)) +
-          row('Policy number', esc(p.policyNumber || 'Pending from carrier')) +
-          row('Policy status', esc(p.status)) +
-          row('Monthly payment', money(p.monthlyPremium)) +
-          row('Submitted', date(p.submittedDate)) +
-          row('Policy start date', p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') +
-          '</table>' +
-          '<div class="agent-box">' + (ag.photo ? '<img src="' + esc(ag.photo) + '" alt="' + esc(ag.name) + '">' : '') +
-          '<div><strong>Your agent: ' + esc(ag.name) + '</strong>' + (ag.title ? ', ' + esc(ag.title.replace(/, Alpine Fairview$/, '')) : '') + '<br>' +
-          [ag.phone, ag.email, 'alpinefairview.com'].filter(Boolean).map(esc).join(' &middot; ') + '</div></div>' +
-          '<p class="fine">This summary is provided by Alpine Fairview Insurance Group as a courtesy, based on our records as of the date above. ' +
-          'It is not an insurance contract and does not change any terms of your coverage. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
+          '<p class="pf-fine">This summary is provided by Alpine Fairview Insurance Group as a courtesy, based on our records as of the date above. ' +
+          'It is not an insurance contract and does not change any terms of your coverage. Guarantees are subject to the terms of your policy and are backed by the claims-paying ability of ' +
+          esc(p.carrier || 'your insurance carrier') + '. Coverage stays in force as long as premiums are paid. This is not tax advice. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
           ' are the official record of your coverage.</p>';
         // Wait for the logos to load before opening the print dialog.
         var imgs = Array.prototype.slice.call($('proof').querySelectorAll('img'));
