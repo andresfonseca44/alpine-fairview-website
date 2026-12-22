@@ -44,6 +44,10 @@
     .badge { font-size: 14px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--mist); color: var(--ink); white-space: nowrap; }
     .badge.good { background: #DDF9EC; color: #0B5A3A; }
     .badge.warn { background: #FDECEA; color: var(--danger); }
+    .badge.pre { background: #FFF1CC; color: #6B4A00; }
+    .pre-banner { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #FFF8E6; border: 1px solid #F0D58A; font-size: 16px; color: #4A3A10; }
+    .pre-cta { display: block; text-align: center; margin-top: 16px; padding: 16px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800; font-size: 18px; text-decoration: none; }
+    .pre-cta:hover { background: #0E4A34; }
     dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 24px; margin: 0; }
     dt { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     dd { margin: 2px 0 0; font-weight: 600; font-size: 18px; }
@@ -107,6 +111,7 @@
     .pf-hero-main { flex: 1; }
     .pf-hero h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 26pt; line-height: 1.05; color: #0B3C2A; margin: 0 0 6px; }
     .pf-hero .pf-insured { font-size: 12.5pt; margin: 0 0 10px; }
+    .pf-pill-pre { background: #FFF1CC !important; color: #6B4A00 !important; border-color: #F0D58A !important; }
     .pf-pill { display: inline-block; font-size: 9pt; font-weight: 700; padding: 4px 12px; border-radius: 999px; background: #E3F9EF; color: #0B3C2A; border: 1px solid #9FE8C9; }
     .pf-amount { min-width: 210px; text-align: center; background: #F1F8F5; border: 2px solid #0B3C2A; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
     .pf-amount .pf-carrier-logo { max-height: 40px; max-width: 150px; margin: 0 auto 8px; object-fit: contain; }
@@ -217,7 +222,7 @@
       <h1 id="hello">Your policy</h1>
       <p class="lead" id="results-lead">Here are the details of your coverage.</p>
       <div class="policies" id="policies"></div>
-      <div class="changes">
+      <div class="changes" id="changes">
         <div>
           <div class="agent-label">Need to make a change?</div>
           <div class="changes-text">Update your beneficiary, address or payment info, or ask about more coverage.</div>
@@ -483,8 +488,20 @@
       function renderPolicies(data) {
         lastData = data;
         $('agents').innerHTML = ((data.agents && data.agents.length) ? data.agents : [DEFAULT_AGENT]).map(agentCard).join('');
-        $('hello').textContent = data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy';
         var list = data.policies || [];
+        // Clients not sold yet only see pre-approvals (the server never mixes the two).
+        var allPre = list.length > 0 && list.every(function (p) { return p.preApproval; });
+        $('changes').hidden = allPre;
+        var ready = list.some(function (p) { return !p.quotePending; });
+        var preWord = ready ? 'pre-approval' : 'quote';
+        $('hello').textContent = allPre ? (data.firstName ? 'Hi ' + data.firstName + ', here’s your ' + preWord : 'Your ' + preWord)
+          : (data.firstName ? 'Hi ' + data.firstName + ', here’s your coverage' : 'Your policy');
+        if (allPre) {
+          $('results-lead').textContent = ready ? 'Good news: you’re pre-approved for whole life coverage. Call your agent to lock in this rate.'
+            : 'Your agent is preparing your quote. Give them a call to go over your options.';
+          $('policies').innerHTML = list.map(function (p, i) { return policyCard(p, i); }).join('');
+          return;
+        }
         if (!list.length) {
           $('results-lead').textContent = '';
           $('policies').innerHTML = '<div class="policy">We couldn’t find policy details to show yet. Please call us at <a href="tel:7738000116">773-800-0116</a> and we’ll help.</div>';
@@ -538,7 +555,44 @@
         }).join('') + '</ol>';
       }
 
+      // Pre-approval: a quote, not coverage yet. Main action is calling the agent.
+      function preCard(p, i) {
+        var ag = agentFor(p);
+        var tel = ag.phone ? 'tel:' + esc(ag.phone.replace(/\D/g, '')) : 'tel:7738000116';
+        var cta = '<a class="pre-cta" href="' + tel + '">📞 ' + (p.quotePending ? 'Call my agent' : 'Call my agent to lock this in') + '</a>';
+        var head = '<div class="policy-top"><div>' +
+          (LOGOS[p.carrier] ? '<img class="carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + esc(p.carrier) + ' logo">' : '') +
+          '<div class="carrier">' + esc(p.carrier || 'Your quote') + '</div>' +
+          '<div class="ptype">' + esc(p.policyType || 'Whole life insurance') + '</div></div>' +
+          '<span class="badge pre">' + (p.quotePending ? 'Quote in progress' : 'Pre-Approved') + '</span></div>';
+        if (p.quotePending) {
+          return '<article class="policy">' + head +
+            '<p class="pre-banner">Your agent is preparing your personal quote' + (p.coverageAmount ? ' for about <strong>' + dollars(p.coverageAmount) + '</strong> of coverage' : '') +
+            '. Call to go over your options. It only takes a few minutes.</p>' + cta + '</article>';
+        }
+        var steps = [['Pre-approved', 'Based on what you shared with us'], ['Application', 'Call your agent to complete it'], ['Approved', ''], ['In force', '']];
+        return '<article class="policy">' + head +
+          '<ol class="timeline" aria-label="Next steps">' + steps.map(function (st, n) {
+            var state = n === 0 ? 'done' : (n === 1 ? 'current' : '');
+            return '<li class="' + state + '"><span class="t-title">' + st[0] + (state === 'done' ? '<span class="sr-only"> (done)</span>' : '') + '</span>' +
+              (st[1] && state ? '<span class="t-sub">' + st[1] + '</span>' : '') + '</li>';
+          }).join('') + '</ol>' +
+          '<dl>' +
+          '<div><dt>Pre-approved coverage</dt><dd>' + dollars(p.coverageAmount) + '</dd></div>' +
+          '<div><dt>Estimated monthly payment</dt><dd>' + money(p.monthlyPremium) + '</dd></div>' +
+          '<div><dt>Insurance carrier</dt><dd>' + esc(p.carrier) + '</dd></div>' +
+          '<div><dt>Product</dt><dd>' + esc(p.productName || '—') + '</dd></div>' +
+          '</dl>' +
+          '<p class="pre-banner"><strong>This is a pre-approval, not active coverage yet.</strong> Your rate and coverage are final once you complete your application and ' + esc(p.carrier) + ' approves it.</p>' +
+          cta +
+          '<div class="card-actions">' +
+          '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">📄 View pre-approval letter</button>' +
+          (BROCHURES[p.carrier] ? '<button type="button" class="doc-btn brochure-btn" data-carrier="' + esc(p.carrier) + '">📄 View ' + esc(p.carrier) + ' brochure</button>' : '') +
+          '</div></article>';
+      }
+
       function policyCard(p, i) {
+          if (p.preApproval) return preCard(p, i);
           var cls = p.statusCode === 400 || p.statusCode === 360 || p.statusCode === 340 ? 'good' : (p.statusCode === 60 || p.statusCode === 380 ? 'warn' : '');
           return '<article class="policy">' +
             '<div class="policy-top"><div>' +
@@ -630,7 +684,7 @@
       }
       function openReq(kind) {
         if (!lastData) return;
-        var current = (lastData.policies || []).filter(function (p) { return !PREVIOUS[p.statusCode]; });
+        var current = (lastData.policies || []).filter(function (p) { return !PREVIOUS[p.statusCode] && !p.preApproval; });
         var opts = (current.length ? current : lastData.policies);
         $('req-policy').innerHTML = opts.map(function (p) {
           return '<option value="' + esc(p.id) + '">' + esc(p.carrier || 'Policy') + ' — ' + esc(p.policyNumber || 'number pending') + '</option>';
@@ -832,6 +886,7 @@
         var code = Number(p.statusCode);
         var inForce = code === 400;
         var verb = inForce ? 'has' : (code === 340 || code === 360 ? 'has been approved for' : 'has applied for');
+        if (p.preApproval) { buildPreLetter(p, today, cell, ag, graded, insured); return; }
         $('proof').innerHTML =
           '<div class="pf-band"><img class="pf-logo" src="/logo-white.png" alt="Alpine Fairview Insurance Group">' +
           '<div class="pf-tag">Proof of Coverage<span>Prepared ' + esc(today) + '</span></div></div>' +
@@ -867,6 +922,43 @@
           ' are the official record of your coverage.</p>';
       }
 
+      // Pre-approval letter: same design as the proof, clearly marked as not yet coverage.
+      function buildPreLetter(p, today, cell, ag, graded, insured) {
+        var carrier = esc(p.carrier);
+        $('proof').innerHTML =
+          '<div class="pf-band"><img class="pf-logo" src="/logo-white.png" alt="Alpine Fairview Insurance Group">' +
+          '<div class="pf-tag">Pre-Approval Letter<span>Prepared ' + esc(today) + '</span></div></div>' +
+          '<div class="pf-accent"></div>' +
+          '<div class="pf-hero"><div class="pf-hero-main">' +
+          '<h2>Good news,<br>you’re pre-approved.</h2>' +
+          '<p class="pf-insured">Based on the information you shared with us, <strong>' + insured + '</strong> is pre-approved for a whole life insurance policy with <strong>' + carrier + '</strong>, through Alpine Fairview Insurance Group.</p>' +
+          '<span class="pf-pill pf-pill-pre">Pre-approval · not yet in force</span></div>' +
+          '<div class="pf-amount">' + (LOGOS[p.carrier] ? '<img class="pf-carrier-logo" src="' + LOGOS[p.carrier] + '" alt="' + carrier + ' logo">' : '') +
+          '<small>Pre-approved coverage</small><strong>' + dollars(p.coverageAmount) + '</strong><span>' + money(p.monthlyPremium) + ' a month, estimated</span></div></div>' +
+          '<dl class="pf-grid">' +
+          cell('Applicant', insured) +
+          cell('Insurance carrier', carrier) +
+          cell('Product', esc(p.productName || p.policyType || 'Whole life')) +
+          cell('Estimated monthly payment', money(p.monthlyPremium)) +
+          cell('Status', 'Pre-approved') +
+          cell('Next step', 'Call your agent') +
+          '</dl>' +
+          '<div class="pf-h3">Your whole life guarantees, once your policy is in force</div>' +
+          '<div class="pf-guarantees">' + GUARANTEES.map(function (g) {
+            return '<div class="pf-g">' + icon(g[2]) + '<div><b>' + g[0] + '</b><p>' + g[1] + '</p></div></div>';
+          }).join('') + '</div>' +
+          (graded ? '<div class="pf-note"><strong>About the waiting period:</strong> If death from natural causes happens in the first 2 years, the carrier generally pays back the premiums paid plus interest instead of the full amount. Accidental death is generally covered in full from day one. After 2 years, the full coverage amount is paid. The policy documents have the exact terms.</div>' : '') +
+          '<div class="pf-h3">Lock in this rate: call your agent</div>' +
+          '<div class="pf-agent">' + (ag.photo ? '<img src="' + esc(ag.photo) + '" alt="' + esc(ag.name) + '">' : '') +
+          '<div><small>Your agent</small><strong>' + esc(ag.name) + '</strong>' +
+          (ag.title ? '<em>' + esc(ag.title) + '</em>' : '') +
+          '<span>' + [ag.phone, ag.email].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ') + '</span></div></div>' +
+          '<p class="pf-fine">This pre-approval is provided by Alpine Fairview Insurance Group based on the information you shared with us as of the date above. ' +
+          'It is not an insurance policy, a contract or a guarantee of coverage, and no coverage is in force. Final approval, coverage amount and premium are decided by ' + carrier +
+          ' after a completed application and its review. Guarantees described apply once a policy is issued and in force, are subject to the policy terms, and are backed by the claims-paying ability of ' + carrier +
+          '. This is not tax advice.</p>';
+      }
+
       // Show the proof on screen first; printing is a separate button in the viewer.
       function fitProof() {
         var sheet = $('proof-fit').firstElementChild;
@@ -879,7 +971,7 @@
       function openProof(p) {
         buildProof(p);
         $('proof-page').innerHTML = $('proof').innerHTML;
-        $('proof-title').textContent = 'Proof of policy — ' + (p.carrier || 'Policy') + (p.policyNumber ? ' ' + p.policyNumber : '');
+        $('proof-title').textContent = (p.preApproval ? 'Pre-approval letter — ' : 'Proof of policy — ') + (p.carrier || 'Policy') + (p.policyNumber ? ' ' + p.policyNumber : '');
         $('proof-modal').hidden = false;
         document.body.style.overflow = 'hidden';
         $('proof-viewer').scrollTop = 0;
