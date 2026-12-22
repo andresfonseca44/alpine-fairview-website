@@ -48,6 +48,32 @@
     .pre-banner { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #FFF8E6; border: 1px solid #F0D58A; font-size: 16px; color: #4A3A10; }
     .pre-cta { display: block; text-align: center; margin-top: 16px; padding: 16px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800; font-size: 18px; text-decoration: none; }
     .pre-cta:hover { background: #0E4A34; }
+    .pre-more { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #EAF8F1; border: 1px solid #A8E6C9; font-size: 16px; color: #0B3C2A; }
+    .pre-section { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+    .pre-section h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 30px; line-height: 1.1; color: var(--ink); margin: 0 0 6px; }
+    .pre-section .sub { margin: 0 0 18px; color: var(--muted); font-size: 16px; }
+    .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .tier { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 20px 14px 16px; text-align: center; background: #FAFCFD; }
+    .tier.featured { border: 2px solid var(--ink); background: #F1F8F5; }
+    .tier.yours { box-shadow: 0 0 0 3px var(--mint); }
+    .tier-badge { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .tier.yours .tier-badge { background: var(--mint); color: var(--ink); }
+    .tier-amt { font-size: 28px; font-weight: 800; color: var(--ink); }
+    .tier-title { font-weight: 700; color: var(--ink); margin: 4px 0; }
+    .tier-desc { font-size: 15px; color: var(--muted); margin: 0; line-height: 1.4; }
+    .cost-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    .cost-controls select { flex: 1 1 200px; width: auto; font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; min-height: 48px; }
+    .cost-toggle { display: flex; background: var(--mist); border-radius: 12px; padding: 4px; gap: 4px; flex: 1 1 260px; }
+    .cost-toggle button { flex: 1; width: auto; padding: 10px; border-radius: 9px; background: transparent; color: var(--muted); font-size: 15px; }
+    .cost-toggle button.active { background: var(--ink); color: #fff; }
+    .cost-intro { margin: 18px 0 2px; color: var(--muted); font-size: 16px; text-align: center; }
+    .cost-range { font-size: 34px; font-weight: 800; color: var(--ink); text-align: center; }
+    .cost-rows { margin-top: 12px; border-top: 1px solid var(--line); }
+    .cost-row { display: flex; justify-content: space-between; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: 16px; }
+    .cost-row b { color: var(--ink); }
+    .cost-cover { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #F1F8F5; color: var(--ink); font-size: 16px; text-align: center; }
+    .cost-note { margin: 12px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
+    @media (max-width: 620px) { .tiers { grid-template-columns: 1fr; gap: 16px; } .pre-section { padding: 20px; } }
     dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 24px; margin: 0; }
     dt { font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
     dd { margin: 2px 0 0; font-weight: 600; font-size: 18px; }
@@ -369,6 +395,7 @@
   <!-- Printable proof of policy (filled in by script, shown only when printing) -->
   <div id="proof" class="proof" aria-hidden="true"></div>
 
+  <script type="module" src="/src/my-policy-costs.js"></script>
   <script>
     (function () {
       var API = '/.netlify/functions/my-policy';
@@ -499,7 +526,8 @@
         if (allPre) {
           $('results-lead').textContent = ready ? 'Good news: you’re pre-approved for whole life coverage. Call your agent to lock in this rate.'
             : 'Your agent is preparing your quote. Give them a call to go over your options.';
-          $('policies').innerHTML = list.map(function (p, i) { return policyCard(p, i); }).join('');
+          $('policies').innerHTML = list.map(function (p, i) { return policyCard(p, i); }).join('') + preExtras(list);
+          initCostCalc(data.state);
           return;
         }
         if (!list.length) {
@@ -555,6 +583,70 @@
         }).join('') + '</ol>';
       }
 
+      // Pre-approval extras, same content as the home page: what coverage amounts
+      // are usually used for, and what final expenses cost in the client's state.
+      var TIERS = [
+        [10000, '$10,000', 'Basic protection', 'Typically covers a simple cremation or basic burial and services.'],
+        [20000, '$20,000', 'Standard protection', 'Typically covers a complete funeral, burial, and services.'],
+        [40000, '$40,000+', 'Full protection', 'Covers a full funeral and burial, plus a financial gift left behind for your loved ones.']
+      ];
+      function preExtras(list) {
+        var amt = 0;
+        list.forEach(function (p) { if (!p.quotePending && p.coverageAmount > amt) amt = p.coverageAmount; });
+        var yours = amt ? (amt < 15000 ? 0 : (amt < 30000 ? 1 : 2)) : -1;
+        return '<section class="pre-section" aria-labelledby="tiers-h">' +
+          '<h2 id="tiers-h">What do coverage amounts mean?</h2>' +
+          '<p class="sub">Most families choose between these three levels. Your exact price depends on your age and health.</p>' +
+          '<div class="tiers">' + TIERS.map(function (t, n) {
+            var badge = n === yours ? 'YOUR PRE-APPROVAL' : (n === 1 ? 'MOST COMMON' : '');
+            return '<div class="tier' + (n === 1 ? ' featured' : '') + (n === yours ? ' yours' : '') + '">' +
+              (badge ? '<span class="tier-badge">' + badge + '</span>' : '') +
+              '<div class="tier-amt">' + t[1] + '</div><div class="tier-title">' + t[2] + '</div><p class="tier-desc">' + t[3] + '</p></div>';
+          }).join('') + '</div></section>' +
+          '<section class="pre-section" aria-labelledby="cost-h">' +
+          '<h2 id="cost-h">What do final expenses cost where you live?</h2>' +
+          '<p class="sub">Most families are surprised. See the average cost in your state.</p>' +
+          '<div class="cost-controls"><select id="cost-state" aria-label="Select your state"></select>' +
+          '<div class="cost-toggle" role="group" aria-label="Type of service">' +
+          '<button type="button" data-cost="burial" class="active" aria-pressed="true">Traditional burial</button>' +
+          '<button type="button" data-cost="cremation" aria-pressed="false">Cremation</button></div></div>' +
+          '<p class="cost-intro" id="cost-intro"></p><div class="cost-range" id="cost-range"></div>' +
+          '<div class="cost-rows" id="cost-rows"></div>' +
+          (amt ? '<p class="cost-cover" id="cost-cover" data-amt="' + amt + '"></p>' : '') +
+          '<p class="cost-note">Estimates based on industry averages, including National Funeral Directors Association data. Actual costs vary by provider.</p>' +
+          '</section>';
+      }
+      function initCostCalc(state) {
+        var FC = window.FuneralCosts;
+        if (!FC) { document.addEventListener('funeral-costs-ready', function () { initCostCalc(state); }, { once: true }); return; }
+        var sel = $('cost-state');
+        if (!sel) return;
+        var type = 'burial';
+        var start = FC.ALL_STATES.indexOf(state) >= 0 ? state : 'Alabama';
+        sel.innerHTML = FC.ALL_STATES.map(function (st) { return '<option' + (st === start ? ' selected' : '') + '>' + esc(st) + '</option>'; }).join('');
+        function update() {
+          var est = FC.funeralEstimate(sel.value, type);
+          $('cost-intro').textContent = est.intro;
+          $('cost-range').textContent = FC.formatCurrency(est.low) + ' – ' + FC.formatCurrency(est.high);
+          $('cost-rows').innerHTML = est.rows.map(function (r) { return '<div class="cost-row"><span>' + esc(r[0]) + '</span><b>' + FC.formatCurrency(r[1]) + '</b></div>'; }).join('');
+          var cover = $('cost-cover');
+          if (cover) {
+            var amt = +cover.getAttribute('data-amt');
+            cover.innerHTML = amt >= est.high ? 'Your pre-approved <strong>' + dollars(amt) + '</strong> would cover the typical cost in ' + esc(sel.value) + '.'
+              : 'Your pre-approved <strong>' + dollars(amt) + '</strong> covers part of the typical cost in ' + esc(sel.value) + '. Ask your agent about more coverage.';
+          }
+        }
+        sel.addEventListener('change', update);
+        document.querySelectorAll('[data-cost]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            type = b.getAttribute('data-cost');
+            document.querySelectorAll('[data-cost]').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+            update();
+          });
+        });
+        update();
+      }
+
       // Pre-approval: a quote, not coverage yet. Main action is calling the agent.
       function preCard(p, i) {
         var ag = agentFor(p);
@@ -568,7 +660,8 @@
         if (p.quotePending) {
           return '<article class="policy">' + head +
             '<p class="pre-banner">Your agent is preparing your personal quote' + (p.coverageAmount ? ' for about <strong>' + dollars(p.coverageAmount) + '</strong> of coverage' : '') +
-            '. Call to go over your options. It only takes a few minutes.</p>' + cta + '</article>';
+            '. Call to go over your options. It only takes a few minutes.</p>' +
+            '<p class="pre-more">💡 You may qualify for up to <strong>$50,000</strong> of coverage, depending on your age and health.</p>' + cta + '</article>';
         }
         var steps = [['Pre-approved', 'Based on what you shared with us'], ['Application', 'Call your agent to complete it'], ['Approved', ''], ['In force', '']];
         return '<article class="policy">' + head +
@@ -583,6 +676,7 @@
           '<div><dt>Insurance carrier</dt><dd>' + esc(p.carrier) + '</dd></div>' +
           '<div><dt>Product</dt><dd>' + esc(p.productName || '—') + '</dd></div>' +
           '</dl>' +
+          '<p class="pre-more">💡 You may qualify for up to <strong>$50,000</strong> of coverage, depending on your age and health. The rate above is the one your agent discussed with you. Ask them about more coverage.</p>' +
           '<p class="pre-banner"><strong>This is a pre-approval, not active coverage yet.</strong> Your rate and coverage are final once you complete your application and ' + esc(p.carrier) + ' approves it.</p>' +
           cta +
           '<div class="card-actions">' +
@@ -948,6 +1042,7 @@
             return '<div class="pf-g">' + icon(g[2]) + '<div><b>' + g[0] + '</b><p>' + g[1] + '</p></div></div>';
           }).join('') + '</div>' +
           (graded ? '<div class="pf-note"><strong>About the waiting period:</strong> If death from natural causes happens in the first 2 years, the carrier generally pays back the premiums paid plus interest instead of the full amount. Accidental death is generally covered in full from day one. After 2 years, the full coverage amount is paid. The policy documents have the exact terms.</div>' : '') +
+          '<p class="pf-svc" style="font-size:9pt;color:#0B3C2A;margin:8px 0 0">You may qualify for up to $50,000 of coverage, depending on your age and health. The rate above is the one your agent discussed with you.</p>' +
           '<div class="pf-h3">Lock in this rate: call your agent</div>' +
           '<div class="pf-agent">' + (ag.photo ? '<img src="' + esc(ag.photo) + '" alt="' + esc(ag.name) + '">' : '') +
           '<div><small>Your agent</small><strong>' + esc(ag.name) + '</strong>' +

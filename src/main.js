@@ -2,6 +2,7 @@
 // ALPINE FAIRVIEW - ETHOS STYLE LEAD GENERATION ENGINE CONTROLLER
 // Whole Life & Final Expense Rate Calculator Engine
 // ==========================================================================
+import { ALL_STATES, funeralEstimate, formatCurrency as fmtCost } from './funeral-costs.js';
 
 document.addEventListener('DOMContentLoaded', () => {
 
@@ -273,22 +274,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (funeralStateSelect && funeralBreakdownTable) {
     let currentType = 'burial';
 
-    // State cost index multipliers relative to baseline (PA = 1.00 -> $7,300 – $10,400)
-    const STATE_COST_MULTIPLIERS = {
-      "Alabama": 0.89, "Alaska": 1.18, "Arizona": 0.97, "Arkansas": 0.86, "California": 1.09,
-      "Colorado": 1.03, "Connecticut": 1.08, "Delaware": 1.01, "Florida": 0.98, "Georgia": 0.95,
-      "Hawaii": 1.22, "Idaho": 0.93, "Illinois": 1.00, "Indiana": 0.94, "Iowa": 0.92,
-      "Kansas": 0.91, "Kentucky": 0.90, "Louisiana": 0.94, "Maine": 1.02, "Maryland": 1.05,
-      "Massachusetts": 1.10, "Michigan": 0.96, "Minnesota": 1.00, "Mississippi": 0.85, "Missouri": 0.92,
-      "Montana": 0.94, "Nebraska": 0.93, "Nevada": 1.01, "New Hampshire": 1.04, "New Jersey": 1.07,
-      "New Mexico": 0.93, "New York": 1.10, "North Carolina": 0.93, "North Dakota": 0.92, "Ohio": 0.96,
-      "Oklahoma": 0.88, "Oregon": 1.04, "Pennsylvania": 1.00, "Rhode Island": 1.06, "South Carolina": 0.94,
-      "South Dakota": 0.91, "Tennessee": 0.93, "Texas": 0.97, "Utah": 0.94, "Vermont": 1.02,
-      "Virginia": 0.99, "Washington": 1.06, "West Virginia": 0.87, "Wisconsin": 0.97, "Wyoming": 0.93
-    };
-
-    const ALL_STATES = Object.keys(STATE_COST_MULTIPLIERS).sort();
-
     funeralStateSelect.innerHTML = '';
     ALL_STATES.forEach(st => {
       const opt = document.createElement('option');
@@ -298,72 +283,18 @@ document.addEventListener('DOMContentLoaded', () => {
       funeralStateSelect.appendChild(opt);
     });
 
-    function formatCurrency(val) {
-      return '$' + Math.round(val).toLocaleString('en-US');
-    }
-
     function updateFuneralCalc() {
       const state = funeralStateSelect.value || 'Alabama';
-      const mult = STATE_COST_MULTIPLIERS[state] || 1.0;
+      const burial = currentType === 'burial';
+      if (btnTypeBurial) btnTypeBurial.classList.toggle('active', burial);
+      if (btnTypeCremation) btnTypeCremation.classList.toggle('active', !burial);
 
-      if (currentType === 'burial') {
-        if (btnTypeBurial) btnTypeBurial.classList.add('active');
-        if (btnTypeCremation) btnTypeCremation.classList.remove('active');
-
-        const casket = 2500 * mult;
-        const services = 2450 * mult;
-        const vault = 1650 * mult;
-        const viewing = 2250 * mult;
-
-        const sum = casket + services + vault + viewing;
-        let lowRange = Math.round((sum * 0.825) / 100) * 100;
-        let highRange = Math.round((sum * 1.175) / 100) * 100;
-
-        // Fine-tune exact ranges for requested state benchmarks
-        if (state === 'Florida') { lowRange = 7200; highRange = 10200; }
-        if (state === 'North Carolina') { lowRange = 6800; highRange = 9700; }
-        if (state === 'Pennsylvania') { lowRange = 7300; highRange = 10400; }
-
-        if (funeralIntroText) {
-          funeralIntroText.textContent = `In ${state}, a traditional funeral with burial typically costs`;
-        }
-        if (funeralPriceRange) {
-          funeralPriceRange.textContent = `${formatCurrency(lowRange)} – ${formatCurrency(highRange)}`;
-        }
-
-        funeralBreakdownTable.innerHTML = `
-          <div class="funeral-row"><span class="funeral-row-label">Casket</span><span class="funeral-row-val">${formatCurrency(casket)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Funeral home services</span><span class="funeral-row-val">${formatCurrency(services)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Burial vault</span><span class="funeral-row-val">${formatCurrency(vault)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Viewing, transport &amp; other</span><span class="funeral-row-val">${formatCurrency(viewing)}</span></div>
-        `;
-      } else {
-        if (btnTypeCremation) btnTypeCremation.classList.add('active');
-        if (btnTypeBurial) btnTypeBurial.classList.remove('active');
-
-        const fee = 1800 * mult;
-        const services = 2000 * mult;
-        const urn = 400 * mult;
-        const memorial = 1000 * mult;
-
-        const sum = fee + services + urn + memorial;
-        const lowRange = Math.round((sum * 0.83) / 100) * 100;
-        const highRange = Math.round((sum * 1.17) / 100) * 100;
-
-        if (funeralIntroText) {
-          funeralIntroText.textContent = `In ${state}, cremation with a service typically costs`;
-        }
-        if (funeralPriceRange) {
-          funeralPriceRange.textContent = `${formatCurrency(lowRange)} – ${formatCurrency(highRange)}`;
-        }
-
-        funeralBreakdownTable.innerHTML = `
-          <div class="funeral-row"><span class="funeral-row-label">Cremation fee</span><span class="funeral-row-val">${formatCurrency(fee)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Funeral home services</span><span class="funeral-row-val">${formatCurrency(services)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Urn</span><span class="funeral-row-val">${formatCurrency(urn)}</span></div>
-          <div class="funeral-row"><span class="funeral-row-label">Memorial &amp; other</span><span class="funeral-row-val">${formatCurrency(memorial)}</span></div>
-        `;
-      }
+      const est = funeralEstimate(state, currentType);
+      if (funeralIntroText) funeralIntroText.textContent = est.intro;
+      if (funeralPriceRange) funeralPriceRange.textContent = `${fmtCost(est.low)} – ${fmtCost(est.high)}`;
+      funeralBreakdownTable.innerHTML = est.rows.map(([label, val]) =>
+        `<div class="funeral-row"><span class="funeral-row-label">${label.replace('&', '&amp;')}</span><span class="funeral-row-val">${fmtCost(val)}</span></div>`
+      ).join('');
     }
 
     funeralStateSelect.addEventListener('change', updateFuneralCalc);
