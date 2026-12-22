@@ -142,6 +142,20 @@ async function carrierNames(acct) {
   return (carrierCache[acct.id] = map);
 }
 
+// The CRM stores a state as a number; states_list gives the names.
+let stateCache = null;
+async function stateName(acct, id) {
+  if (id == null || id === '') return null;
+  try {
+    if (!stateCache) {
+      const res = await callTool('states_list', {}, token(acct));
+      stateCache = {};
+      (res.data || []).forEach((st) => { stateCache[st.id] = st.name; });
+    }
+    return stateCache[id] || null;
+  } catch (_) { return null; } // only used to preselect the cost calculator
+}
+
 const productCache = {};
 async function productNames(acct) {
   if (productCache[acct.id]) return productCache[acct.id];
@@ -289,8 +303,10 @@ exports.handler = async (event) => {
     }
     const firstName = (leads[0].first_name || '').split(' ')[0];
     const fullName = (leads[0].full_name || `${leads[0].first_name || ''} ${leads[0].last_name || ''}`).trim();
+    // State name only (no address), to open the final expense cost calculator on it.
+    const state = policies.some((p) => p.preApproval) ? await stateName(groups[0].acct, leads[0].state) : null;
     return json(200, {
-      success: true, firstName, fullName, policies,
+      success: true, firstName, fullName, policies, state,
       agents: groups.map((g) => publicAgent(g.acct))
     });
   } catch (err) {
