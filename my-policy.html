@@ -60,6 +60,10 @@
     .modal-actions a { background: var(--ink); color: #fff; }
     .modal-actions button { background: var(--mist); color: var(--ink); }
     .modal iframe { flex: 1; border: 0; width: 100%; }
+    .modal-actions button.primary { background: var(--ink); color: #fff; }
+    .proof-viewer { flex: 1; overflow: auto; background: #E6EDEF; padding: 16px; }
+    .proof-fit { margin: 0 auto; }
+    .proof-sheet { width: 816px; min-height: 1056px; padding: 43px; background: #fff; box-shadow: 0 4px 24px rgba(11, 60, 42, .18); transform-origin: top left; box-sizing: border-box; }
     @media (max-width: 520px) { .modal { padding: 0; } .modal-box { height: 100%; border-radius: 0; } }
     .carrier-logo { display: block; height: 44px; max-width: 170px; object-fit: contain; object-position: left center; margin-bottom: 8px; }
     .timeline { list-style: none; margin: 18px 0 22px; padding: 0 0 18px; border-bottom: 1px solid var(--mist); }
@@ -341,6 +345,20 @@
         <iframe id="doc-frame" title="Carrier brochure" allow="autoplay"></iframe>
       </div>
     </div>
+
+    <!-- Proof of policy viewer -->
+    <div class="modal" id="proof-modal" role="dialog" aria-modal="true" aria-labelledby="proof-title" hidden>
+      <div class="modal-box">
+        <div class="modal-head">
+          <span class="modal-title" id="proof-title">Proof of policy</span>
+          <div class="modal-actions">
+            <button type="button" class="primary" id="proof-print">🖨️ Print / Save as PDF</button>
+            <button type="button" id="proof-close">Close</button>
+          </div>
+        </div>
+        <div class="proof-viewer" id="proof-viewer"><div class="proof-fit" id="proof-fit"><div class="proof-sheet"><div class="proof" id="proof-page"></div></div></div></div>
+      </div>
+    </div>
   </main>
 
   <!-- Printable proof of policy (filled in by script, shown only when printing) -->
@@ -538,9 +556,9 @@
             '<div><dt>Policy start date</dt><dd>' + (p.policyStartDate ? date(p.policyStartDate) : 'To be confirmed') + '</dd></div>' +
             '</dl>' +
             '<div class="card-actions">' +
-            '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">🖨️ Print proof of policy</button>' +
+            '<button type="button" class="doc-btn proof-btn" data-index="' + i + '">📄 View proof of policy</button>' +
             '<button type="button" class="doc-btn share-btn" data-index="' + i + '">📤 Share with a loved one</button>' +
-            (BROCHURES[p.carrier] ? '<button type="button" class="doc-btn brochure-btn" data-carrier="' + esc(p.carrier) + '">📄 View &amp; print ' + esc(p.carrier) + ' brochure</button>' : '') +
+            (BROCHURES[p.carrier] ? '<button type="button" class="doc-btn brochure-btn" data-carrier="' + esc(p.carrier) + '">📄 View ' + esc(p.carrier) + ' brochure</button>' : '') +
             '</div>' +
             '<div class="share-panel" id="share-' + i + '" hidden>' +
             '<p>Send these policy details to a family member so they know where to turn:</p>' +
@@ -560,6 +578,7 @@
         lastData = null;
         closeReq();
         closeDoc();
+        closeProof();
         setError('start-error');
         show('step-start');
       }
@@ -596,7 +615,7 @@
         var opt = e.target.closest('[data-share]');
         if (opt) { e.preventDefault(); return shareVia(opt.getAttribute('data-share'), +opt.getAttribute('data-index'), opt); }
         var pr = e.target.closest('.proof-btn');
-        if (pr) printProof(lastData.policies[+pr.getAttribute('data-index')]);
+        if (pr) openProof(lastData.policies[+pr.getAttribute('data-index')]);
       });
       $('doc-close').addEventListener('click', closeDoc);
 
@@ -799,7 +818,8 @@
         ['Builds cash value', 'Whole life policies build cash value over time, guaranteed by the carrier.', '<path d="M9 21l5-5 3 3 6-7"/><path d="M19 12h4v4"/>']
       ];
 
-      function printProof(p) {
+      // Fills the printable #proof with this policy's proof of coverage.
+      function buildProof(p) {
         var today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         var cell = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
         var ag = agentFor(p);
@@ -845,6 +865,36 @@
           'It is not an insurance contract and does not change any terms of your coverage. Guarantees are subject to the terms of your policy and are backed by the claims-paying ability of ' +
           esc(p.carrier || 'your insurance carrier') + '. Coverage stays in force as long as premiums are paid. This is not tax advice. Your policy documents from ' + esc(p.carrier || 'your insurance carrier') +
           ' are the official record of your coverage.</p>';
+      }
+
+      // Show the proof on screen first; printing is a separate button in the viewer.
+      function fitProof() {
+        var sheet = $('proof-fit').firstElementChild;
+        var avail = $('proof-viewer').clientWidth - 32;
+        var k = Math.min(1, avail / 816);
+        sheet.style.transform = 'scale(' + k + ')';
+        $('proof-fit').style.width = (816 * k) + 'px';
+        $('proof-fit').style.height = (sheet.offsetHeight * k) + 'px';
+      }
+      function openProof(p) {
+        buildProof(p);
+        $('proof-page').innerHTML = $('proof').innerHTML;
+        $('proof-title').textContent = 'Proof of policy — ' + (p.carrier || 'Policy') + (p.policyNumber ? ' ' + p.policyNumber : '');
+        $('proof-modal').hidden = false;
+        document.body.style.overflow = 'hidden';
+        $('proof-viewer').scrollTop = 0;
+        fitProof();
+        Array.prototype.forEach.call($('proof-page').querySelectorAll('img'), function (img) { if (!img.complete) img.addEventListener('load', fitProof); });
+        $('proof-close').focus();
+      }
+      function closeProof() {
+        $('proof-modal').hidden = true;
+        document.body.style.overflow = '';
+      }
+      window.addEventListener('resize', function () { if (!$('proof-modal').hidden) fitProof(); });
+      $('proof-close').addEventListener('click', closeProof);
+      $('proof-modal').addEventListener('click', function (e) { if (e.target === $('proof-modal')) closeProof(); });
+      $('proof-print').addEventListener('click', function () {
         // Wait for the logos to load before opening the print dialog.
         var imgs = Array.prototype.slice.call($('proof').querySelectorAll('img'));
         Promise.all(imgs.map(function (img) {
@@ -853,10 +903,10 @@
           document.body.classList.add('printing-proof');
           window.print();
         });
-      }
+      });
       window.addEventListener('afterprint', function () { document.body.classList.remove('printing-proof'); });
       $('doc-modal').addEventListener('click', function (e) { if (e.target === $('doc-modal')) closeDoc(); });
-      document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('doc-modal').hidden) closeDoc(); else if (!$('req-modal').hidden) closeReq(); });
+      document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('proof-modal').hidden) closeProof(); else if (!$('doc-modal').hidden) closeDoc(); else if (!$('req-modal').hidden) closeReq(); });
     })();
   </script>
 </body>
