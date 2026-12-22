@@ -804,7 +804,9 @@
         var cell = function (k, v) { return '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>'; };
         var ag = agentFor(p);
         var svc = CARRIER_SERVICE[p.carrier];
-        var graded = /graded|guaranteed issue|\bGI\b|\bROP\b/i.test(p.productName || '');
+        // Waiting-period note for graded / guaranteed issue plans. Not for Guarantee Trust Life,
+        // whose graded plans pay on a different schedule than the 2-year wait.
+        var graded = p.carrier !== 'Guarantee Trust Life' && /graded|guaranteed issue|\bGI\b|\bROP\b/i.test(p.productName || '');
         var insured = esc(lastData.fullName || lastData.firstName || '');
         // Only an in-force policy "has" coverage; earlier stages are worded honestly.
         var code = Number(p.statusCode);
