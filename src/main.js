@@ -1384,5 +1384,44 @@ END:VCARD`;
     addContactBtn.addEventListener('click', downloadAgentVCard);
   }
 
+  // Health history directory: tiles show one condition at a time.
+  // Links such as no-medical-exam.html#health-diabetes open that condition.
+  const healthDirectory = document.getElementById('health-directory');
+  if (healthDirectory) {
+    const tiles = [...healthDirectory.querySelectorAll('.health-tile')];
+    const panels = [...healthDirectory.querySelectorAll('.health-panel')];
+
+    const showCondition = (id) => {
+      panels.forEach(panel => { panel.hidden = panel.id !== id; });
+      tiles.forEach(tile => {
+        tile.setAttribute('aria-expanded', String(tile.hash === `#${id}`));
+      });
+    };
+
+    const showFromHash = () => {
+      const panel = panels.find(p => `#${p.id}` === window.location.hash);
+      if (!panel) return false;
+      showCondition(panel.id);
+      panel.scrollIntoView({ block: 'nearest' });
+      return true;
+    };
+
+    tiles.forEach(tile => {
+      const id = tile.hash.slice(1);
+      tile.setAttribute('role', 'button');
+      tile.setAttribute('aria-controls', id);
+      const open = (e) => {
+        e.preventDefault();
+        showCondition(id);
+        history.replaceState(null, '', tile.hash);
+        document.getElementById(id).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+      tile.addEventListener('click', open);
+      tile.addEventListener('keydown', (e) => { if (e.key === ' ') open(e); });
+    });
+
+    window.addEventListener('hashchange', showFromHash);
+    if (!showFromHash()) showCondition(panels[0].id);
+  }
 
 });

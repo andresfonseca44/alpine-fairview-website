@@ -4923,3 +4923,96 @@ body.policy-page-body .mobile-menu-btn {
 @media (prefers-reduced-motion: reduce) {
   .quiz-saving-spinner { animation-duration: 3s; }
 }
+
+/* Health history directory (no-medical-exam.html) */
+.health-directory {
+  margin: 24px 0;
+}
+
+.health-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.health-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  background: var(--color-white);
+  border: 2px solid var(--color-card-border);
+  border-radius: var(--radius-btn);
+  color: var(--color-near-black);
+  text-decoration: none;
+  transition: var(--transition);
+}
+
+.health-tile:hover {
+  border-color: var(--color-slate-teal);
+}
+
+.health-tile:focus-visible {
+  outline: 3px solid var(--color-slate-teal-dark);
+  outline-offset: 2px;
+}
+
+.health-tile[aria-expanded="true"] {
+  background: var(--color-icy-blue);
+  border-color: var(--color-slate-teal-dark);
+}
+
+.health-tile-icon {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.health-tile-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.health-tile-note {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+.health-panel {
+  padding: 24px;
+  margin-bottom: 16px;
+  background: var(--color-white);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-card);
+  scroll-margin-top: 110px;
+}
+
+.health-panel[hidden] {
+  display: none;
+}
+
+.health-panel h3 {
+  margin-top: 0;
+}
+
+.health-panel .health-panel-tip {
+  margin-bottom: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-card-border);
+}
+
+.policy-section .health-disclaimer {
+  margin-top: 20px;
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 640px) {
+  .health-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .health-panel {
+    padding: 20px;
+  }
+}
