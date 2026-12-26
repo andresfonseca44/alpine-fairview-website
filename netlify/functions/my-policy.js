@@ -6,7 +6,8 @@
 // POST { dob: "MM/DD/YYYY", ssn4 }
 //   -> if date of birth + last 4 of SSN match a client with a policy or a
 //      pre-approval, returns ONLY whitelisted fields (never SSN, phone, notes,
-//      beneficiaries).
+//      beneficiaries), plus a familyPass for family member requests
+//      (see family-lead.js).
 // How lookup works: an index of sha256(secret + DOB + SSN last 4) -> lead ids
 // is built from clients whose policies are visible (see CLIENT_STATUS), kept
 // in Netlify Blobs and refreshed every 10 minutes. Matches are then re-read
@@ -27,6 +28,7 @@ const crypto = require('crypto');
 const { connectLambda, getStore } = require('@netlify/blobs');
 const { callTool, parseMcpResponse } = require('./lib/crm');
 const { activeAccounts, token, publicAgent } = require('./lib/accounts');
+const { makePass } = require('./lib/family-pass');
 
 const MAX_TRIES_PER_IP_PER_HOUR = 20;
 const MAX_TRIES_PER_DOB_PER_DAY = 20;
@@ -307,7 +309,9 @@ exports.handler = async (event) => {
     const state = policies.some((p) => p.preApproval) ? await stateName(groups[0].acct, leads[0].state) : null;
     return json(200, {
       success: true, firstName, fullName, policies, state,
-      agents: groups.map((g) => publicAgent(g.acct))
+      agents: groups.map((g) => publicAgent(g.acct)),
+      // Lets this client send a family member's request to their (first) agent.
+      familyPass: makePass(groups[0].acct, fullName)
     });
   } catch (err) {
     console.error('my-policy error:', err.message);

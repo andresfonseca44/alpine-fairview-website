@@ -334,6 +334,22 @@
     @media (prefers-reduced-motion: reduce) {
       .btn-call-direct, .btn-email-direct { transition: none; }
     }
+    /* FAMILY MEMBER QUOTE (?fam=1) */
+    .fam-rate-card { background: #FFFFFF; border: 2px solid var(--color-slate-teal); border-radius: 20px; padding: 24px; box-shadow: 0 8px 30px rgba(0,0,0,0.06); }
+    .fam-rate-h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 2rem; line-height: 1.1; color: #0F172A; margin: 0 0 6px; text-align: center; }
+    .fam-rate-sub { text-align: center; color: #475569; margin: 0 0 18px; }
+    .fam-price-box { border-top: 1px solid #E2E8F0; margin-top: 18px; padding-top: 16px; text-align: center; }
+    .fam-price-label { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-slate-teal); }
+    .fam-price { margin: 6px 0 4px; }
+    .fam-price #fam-price-val { font-size: 2.8rem; font-weight: 800; color: var(--color-slate-teal); }
+    .fam-price-unit { font-size: 1rem; color: #64748B; }
+    .fam-price-for { font-size: 0.9rem; color: #64748B; }
+    .fam-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #F8FAFC; border-radius: 12px; padding: 14px; margin-top: 16px; }
+    .fam-facts span { display: block; font-size: 0.75rem; font-weight: 700; color: #64748B; }
+    .fam-facts strong { font-size: 0.92rem; color: #0F172A; }
+    .fam-rate-note { font-size: 0.85rem; color: #64748B; margin: 14px 0 0; text-align: center; }
+    /* Shown inside My Policy: no site header or home link */
+    .fam-embed .thank-you-header, .fam-embed .home-link-row { display: none !important; }
   </style>
 </head>
 <body class="thank-you-page">
@@ -367,6 +383,36 @@
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             <span>Skip the line &mdash; Call Now</span>
           </a>
+        </div>
+      </section>
+
+      <!-- 1b. FAMILY MEMBER QUOTE ONLY (My Policy "Get coverage for a family member"):
+           estimated monthly rate with a coverage slider. Hidden on the normal page;
+           src/family-results.js shows and fills it when the URL has ?fam=1. -->
+      <section class="ty-section ty-narrow fam-rate" id="fam-rate" hidden aria-labelledby="fam-rate-h2">
+        <div class="fam-rate-card">
+          <h2 class="fam-rate-h2" id="fam-rate-h2">See what coverage could cost</h2>
+          <p class="fam-rate-sub">Move the slider to see an estimated monthly rate for different coverage amounts.</p>
+          <div class="slider-display-row">
+            <span class="slider-display-label">Coverage amount:</span>
+            <span class="slider-display-val" id="fam-cov-val">$10,000</span>
+          </div>
+          <input type="range" id="fam-cov-slider" min="5000" max="50000" step="1000" value="10000" class="ethos-range-slider" aria-label="Coverage amount" />
+          <div class="slider-ticks-row"><span>$5,000</span><span>$25,000</span><span>$50,000</span></div>
+
+          <div class="fam-price-box">
+            <div class="fam-price-label">Estimated monthly rate</div>
+            <div class="fam-price"><span id="fam-price-val">$0.00</span><span class="fam-price-unit"> / month</span></div>
+            <div class="fam-price-for" id="fam-price-for"></div>
+          </div>
+
+          <div class="fam-facts">
+            <div><span>Medical exam</span><strong>Not required</strong></div>
+            <div><span>Rate</span><strong>Locked in for life</strong></div>
+            <div><span>Coverage</span><strong>Never expires</strong></div>
+            <div><span>Payout</span><strong>Tax-free cash</strong></div>
+          </div>
+          <p class="fam-rate-note">This is an estimate based on age, sex and nicotine use. The exact rate depends on the carrier and a few health questions. <span id="fam-agent-confirm">Your agent</span> will confirm it.</p>
         </div>
       </section>
 
@@ -877,5 +923,6 @@
     })();
   </script>
   <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/family-results.js"></script>
 </body>
 </html>
