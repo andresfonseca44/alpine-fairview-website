@@ -540,6 +540,7 @@
       var lastData = null;
       var reqType = 'beneficiary';
       var PREVIOUS = { 60: true, 380: true }; // Lapsed / NSF, Declined
+      // Google Drive file id, or a path to a PDF on this site (starts with /).
       var BROCHURES = {
         'Aflac': '132wpxQ3w3CHT-pMb3GhP0nprIMcPip_r',
         'AIG': '1JYhzqTn8wWQYPQ6_qHWE5NKxY7N-D6NK',
@@ -549,7 +550,7 @@
         'Guarantee Trust Life': '1l09g5BrVJAPajeRCd4xTeZU8cTlp9IU_',
         'Mutual of Omaha': '1d4zqjNaIJS-B7X2Gjjsy0P4ipXmDwL1t',
         'Royal Neighbors': '1NYw-SmjJRbXj27n-wmld9AHe5stmUawB',
-        'Transamerica': '1adOhh9Ms82EcchVhEJrGIYzDLGlcg9RD'
+        'Transamerica': '/brochures/transamerica-fe-express-solution.pdf'  // FE Express Solution, 07/26
       };
       var $ = function (id) { return document.getElementById(id); };
 
@@ -866,8 +867,9 @@
         var id = BROCHURES[carrier];
         if (!id) return;
         $('doc-title').textContent = carrier + ' brochure';
-        $('doc-frame').src = 'https://drive.google.com/file/d/' + id + '/preview';
-        $('doc-open').href = 'https://drive.google.com/file/d/' + id + '/view';
+        var local = id.charAt(0) === '/';
+        $('doc-frame').src = local ? id + '#view=FitH' : 'https://drive.google.com/file/d/' + id + '/preview';
+        $('doc-open').href = local ? id : 'https://drive.google.com/file/d/' + id + '/view';
         $('doc-modal').hidden = false;
         document.body.style.overflow = 'hidden';
         $('doc-close').focus();
