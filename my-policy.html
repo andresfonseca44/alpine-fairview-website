@@ -207,6 +207,37 @@
     .req-body .hint { margin: -4px 0 16px; }
     .done-title { font-family: 'Instrument Serif', serif; font-weight: 400; color: var(--ink); font-size: 32px; margin: 0 0 8px; }
     @media (max-width: 520px) { .req-box { height: 100%; max-height: none; } .row2, .row3 { grid-template-columns: 1fr; gap: 0; } .changes-btns { width: 100%; } .changes-btns .doc-btn { flex: 1; } }
+    /* Family member quote (full-screen quiz) */
+    .fam-cta { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: linear-gradient(135deg, #EAF8F1, #F1F8FA); border: 1.5px solid #A8E6C9; border-radius: 16px; padding: 20px 22px; }
+    .fam-cta-title { font-family: 'Instrument Serif', serif; font-size: 28px; line-height: 1.1; color: var(--ink); margin: 2px 0 4px; }
+    .fam-cta .changes-text { max-width: 420px; }
+    .fam-cta-btn { width: auto; border-radius: 999px; padding: 14px 24px; font-size: 17px; font-weight: 800; background: var(--ink); }
+    .fam { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column; }
+    .fam-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--line); }
+    .fam-head button { width: auto; padding: 10px 14px; font-size: 15px; border-radius: 8px; background: var(--mist); color: var(--ink); }
+    .fam-head .fam-title { flex: 1; font-weight: 700; color: var(--ink); text-align: center; }
+    .fam-progress { height: 6px; background: var(--mist); }
+    .fam-progress div { height: 100%; width: 0; background: var(--mint); transition: width .25s ease; }
+    .fam-body { flex: 1; overflow-y: auto; padding: 32px 20px 48px; }
+    .fam-body.results { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+    #fam-form { max-width: 560px; margin: 0 auto; }
+    .fam-step h2 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: clamp(30px, 5vw, 38px); line-height: 1.15; color: var(--ink); margin: 0 0 8px; }
+    .fam-step .sub { color: var(--muted); margin: 0 0 20px; font-size: 16px; }
+    .fam-opts { display: grid; gap: 10px; margin-top: 18px; }
+    .fam-opts.two { grid-template-columns: 1fr 1fr; }
+    .fam-opts button { background: #fff; color: var(--text); border: 1.5px solid var(--line); text-align: left; padding: 16px 18px; font-weight: 600; font-size: 17px; border-radius: 12px; }
+    .fam-opts.two button { text-align: center; padding: 22px 12px; font-size: 18px; }
+    .fam-opts button:hover { border-color: var(--slate); }
+    .fam-opts button[aria-pressed="true"] { border-color: var(--ink); background: #F1F8F5; box-shadow: 0 0 0 2px var(--mint); }
+    .fam-step select { width: 100%; font: inherit; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; margin-bottom: 18px; color: var(--text); }
+    .fam-next { border-radius: 999px; margin-top: 6px; font-size: 18px; }
+    .fam-consent { font-size: 13px; color: var(--muted); line-height: 1.45; margin: 4px 0 16px; }
+    .fam-spinner { width: 46px; height: 46px; border: 4px solid var(--mist); border-top-color: var(--ink); border-radius: 50%; margin: 30px auto 18px; animation: famspin .8s linear infinite; }
+    @keyframes famspin { to { transform: rotate(360deg); } }
+    .fam-sent { background: #EAF8F1; border-bottom: 1px solid #A8E6C9; padding: 12px 18px; font-size: 15px; color: #0B3C2A; text-align: center; }
+    .fam-sent .link { font-size: 15px; padding: 0 0 0 6px; }
+    #fam-frame { flex: 1; width: 100%; border: 0; background: #F8FAF9; }
+    @media (max-width: 520px) { .fam-cta-btn { width: 100%; } .fam-body { padding-top: 24px; } }
     [hidden] { display: none !important; }
     @media (max-width: 520px) { dl { grid-template-columns: 1fr; } .card, .policy { padding: 20px; } }
   </style>
@@ -259,9 +290,103 @@
         </div>
       </div>
 
+      <div class="fam-cta" id="fam-cta" hidden>
+        <div>
+          <div class="agent-label">Protect someone you love</div>
+          <div class="fam-cta-title">Get coverage for a family member</div>
+          <div class="changes-text">A spouse, parent, child or sibling can get a free quote in about 2 minutes. No medical exam.</div>
+        </div>
+        <button type="button" class="fam-cta-btn" id="open-family">👪 Get a family quote</button>
+      </div>
+
       <div id="agents"></div>
       <button type="button" class="link" id="signout">Sign out</button>
     </section>
+
+    <!-- Family member quote: a short quiz. Adds the person as a lead in the
+         client's agent's CRM (family-lead function), opens the client's email
+         app to tell the agent, then shows the family version of the thank-you
+         page (estimated rates) inside this window. -->
+    <div class="fam" id="fam-modal" role="dialog" aria-modal="true" aria-labelledby="fam-title" hidden>
+      <div class="fam-head">
+        <button type="button" id="fam-back" aria-label="Back">← Back</button>
+        <span class="fam-title" id="fam-title">Family member quote</span>
+        <button type="button" id="fam-close">Close</button>
+      </div>
+      <div class="fam-progress"><div id="fam-progress"></div></div>
+      <div class="fam-body" id="fam-body">
+        <form id="fam-form" novalidate>
+          <p class="error" id="fam-error" role="alert" hidden></p>
+          <div class="fam-step" data-step="relationship">
+            <h2>Who would you like to get coverage for?</h2>
+            <p class="sub">Answer a few quick questions about them. It takes about 2 minutes.</p>
+            <div class="fam-opts" data-field="relationship"><button type="button" data-v="spouse" aria-pressed="false">Spouse or partner</button><button type="button" data-v="parent" aria-pressed="false">Parent</button><button type="button" data-v="child" aria-pressed="false">Child</button><button type="button" data-v="sibling" aria-pressed="false">Brother or sister</button><button type="button" data-v="grandparent" aria-pressed="false">Grandparent</button><button type="button" data-v="grandchild" aria-pressed="false">Grandchild</button><button type="button" data-v="other" aria-pressed="false">Other relative or friend</button></div>
+          </div>
+          <div class="fam-step" data-step="reason" hidden>
+            <h2>What’s the main reason for coverage?</h2>
+            <div class="fam-opts" data-field="reason"><button type="button" data-v="funeral" aria-pressed="false">Cover funeral and final expenses</button><button type="button" data-v="family" aria-pressed="false">Leave money to family</button><button type="button" data-v="employer" aria-pressed="false">Losing coverage from work</button><button type="button" data-v="replace" aria-pressed="false">Current policy is too expensive or ending</button><button type="button" data-v="health" aria-pressed="false">A recent health scare</button><button type="button" data-v="loss" aria-pressed="false">Death of a loved one</button><button type="button" data-v="other" aria-pressed="false">Something else</button></div>
+          </div>
+          <div class="fam-step" data-step="name" hidden>
+            <h2>What is their name?</h2>
+            <p class="sub">As it appears on their ID.</p>
+            <div class="row2">
+              <div><label for="fam-first">First name</label><input id="fam-first" autocomplete="off" maxlength="40"></div>
+              <div><label for="fam-last">Last name</label><input id="fam-last" autocomplete="off" maxlength="40"></div>
+            </div>
+            <button type="button" class="fam-next">Continue</button>
+          </div>
+          <div class="fam-step" data-step="gender" hidden>
+            <h2 data-q="What is {name}’s sex at birth?"></h2>
+            <p class="sub">Life insurance rates are based on sex at birth.</p>
+            <div class="fam-opts two" data-field="gender"><button type="button" data-v="Female" aria-pressed="false">Female</button><button type="button" data-v="Male" aria-pressed="false">Male</button></div>
+          </div>
+          <div class="fam-step" data-step="dob" hidden>
+            <h2 data-q="When was {name} born?"></h2>
+            <p class="sub">Age is the biggest factor in the rate.</p>
+            <div class="dob" role="group" aria-label="Date of birth">
+              <input id="fam-dob-m" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Month">
+              <input id="fam-dob-d" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day">
+              <input id="fam-dob-y" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year">
+            </div>
+            <button type="button" class="fam-next">Continue</button>
+          </div>
+          <div class="fam-step" data-step="state" hidden>
+            <h2 data-q="What state does {name} live in?"></h2>
+            <select id="fam-state" aria-label="State"><option value="">Choose a state…</option><option value="AL">Alabama</option><option value="AK">Alaska</option><option value="AZ">Arizona</option><option value="AR">Arkansas</option><option value="CA">California</option><option value="CO">Colorado</option><option value="CT">Connecticut</option><option value="DE">Delaware</option><option value="DC">District of Columbia</option><option value="FL">Florida</option><option value="GA">Georgia</option><option value="HI">Hawaii</option><option value="ID">Idaho</option><option value="IL">Illinois</option><option value="IN">Indiana</option><option value="IA">Iowa</option><option value="KS">Kansas</option><option value="KY">Kentucky</option><option value="LA">Louisiana</option><option value="ME">Maine</option><option value="MD">Maryland</option><option value="MA">Massachusetts</option><option value="MI">Michigan</option><option value="MN">Minnesota</option><option value="MS">Mississippi</option><option value="MO">Missouri</option><option value="MT">Montana</option><option value="NE">Nebraska</option><option value="NV">Nevada</option><option value="NH">New Hampshire</option><option value="NJ">New Jersey</option><option value="NM">New Mexico</option><option value="NY">New York</option><option value="NC">North Carolina</option><option value="ND">North Dakota</option><option value="OH">Ohio</option><option value="OK">Oklahoma</option><option value="OR">Oregon</option><option value="PA">Pennsylvania</option><option value="RI">Rhode Island</option><option value="SC">South Carolina</option><option value="SD">South Dakota</option><option value="TN">Tennessee</option><option value="TX">Texas</option><option value="UT">Utah</option><option value="VT">Vermont</option><option value="VA">Virginia</option><option value="WA">Washington</option><option value="WV">West Virginia</option><option value="WI">Wisconsin</option><option value="WY">Wyoming</option></select>
+            <button type="button" class="fam-next">Continue</button>
+          </div>
+          <div class="fam-step" data-step="smoker" hidden>
+            <h2 data-q="Does {name} use nicotine?"></h2>
+            <p class="sub">This includes cigarettes, cigars, smokeless tobacco and vaping in the last 12 months.</p>
+            <div class="fam-opts two" data-field="smoker"><button type="button" data-v="No" aria-pressed="false">No</button><button type="button" data-v="Yes" aria-pressed="false">Yes</button></div>
+          </div>
+          <div class="fam-step" data-step="email" hidden>
+            <h2 data-q="What is {name}’s email?"></h2>
+            <p class="sub">Their agent can send the quote here.</p>
+            <input id="fam-email" type="email" autocomplete="off" placeholder="name@example.com" maxlength="120">
+            <button type="button" class="fam-next">Continue</button>
+            <button type="button" class="link" id="fam-no-email" style="display:block;margin:12px auto 0">They don’t have an email</button>
+          </div>
+          <div class="fam-step" data-step="phone" hidden>
+            <h2 data-q="What is {name}’s phone number?"></h2>
+            <p class="sub">Their agent will call this number to go over the quote.</p>
+            <input id="fam-phone" type="tel" autocomplete="off" placeholder="(555) 000-0000" maxlength="16">
+            <p class="fam-consent" data-q="By tapping the button below, you confirm that {name} agreed to be contacted by Alpine Fairview and its licensed agents by phone call and text message at this number about life insurance. Consent is not required to buy. Message and data rates may apply. Reply STOP to opt out."></p>
+            <button type="submit" class="fam-next" id="fam-submit" data-q="See {name}’s rates"></button>
+          </div>
+          <div class="fam-step" data-step="sending" hidden style="text-align:center">
+            <div class="fam-spinner" aria-hidden="true"></div>
+            <h2 data-q="Getting {name}’s rates…"></h2>
+            <p class="sub" role="status">Sending your request to your agent.</p>
+          </div>
+        </form>
+        <div class="fam-sent" id="fam-sent" hidden>
+          ✅ <strong id="fam-sent-to">Sent to your agent.</strong> Your email app opened with a message to your agent. Press send to finish.
+          <button type="button" class="link" id="fam-mail-again">Open the email again</button>
+        </div>
+        <iframe id="fam-frame" title="Family member quote" hidden></iframe>
+      </div>
+    </div>
 
     <!-- Change requests -->
     <div class="modal" id="req-modal" role="dialog" aria-modal="true" aria-labelledby="req-title" hidden>
@@ -330,6 +455,7 @@
               <label for="cov-for">Who is it for?</label>
               <select id="cov-for"><option value="me">Me</option><option value="family">A family member</option></select>
               <div id="cov-family" hidden>
+                <p class="hint" style="margin:0 0 14px">Want a quote for them? <a href="#" id="cov-family-quiz">Get a family quote</a>. It adds them as a new client and shows their estimated rates.</p>
                 <div class="row2">
                   <div><label for="cov-fname">Their name</label><input id="cov-fname"></div>
                   <div><label for="cov-frel">Relationship</label><input id="cov-frel" placeholder="e.g. Husband"></div>
@@ -520,6 +646,7 @@
         // Clients not sold yet only see pre-approvals (the server never mixes the two).
         var allPre = list.length > 0 && list.every(function (p) { return p.preApproval; });
         $('changes').hidden = allPre;
+        $('fam-cta').hidden = !data.familyPass;
         var ready = list.some(function (p) { return !p.quotePending; });
         var preWord = ready ? 'pre-approval' : 'quote';
         $('hello').textContent = allPre ? (data.firstName ? 'Hi ' + data.firstName + ', here’s your ' + preWord : 'Your ' + preWord)
@@ -728,6 +855,7 @@
         closeReq();
         closeDoc();
         closeProof();
+        closeFamily();
         setError('start-error');
         show('step-start');
       }
@@ -796,7 +924,7 @@
       }
       function closeReq() {
         $('req-modal').hidden = true;
-        ['pay-routing', 'pay-account', 'pay-account2'].forEach(function (id) { $(id).value = ''; });
+        $('pay-last4').value = '';
         document.body.style.overflow = '';
       }
       $('open-update').addEventListener('click', function () { openReq('update'); });
@@ -891,6 +1019,178 @@
         location.href = 'mailto:' + to.map(encodeURIComponent).join(',') +
           '?' + (cc.length ? 'cc=' + encodeURIComponent(cc.join(',')) + '&' : '') +
           'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+      });
+      // ---- Family member quote ----
+      // Steps of the quiz, in order. Answers live only in this page until sent.
+      var FAM_STEPS = ['relationship', 'reason', 'name', 'gender', 'dob', 'state', 'smoker', 'email', 'phone'];
+      var FAM_REL = { spouse: 'Spouse or partner', parent: 'Parent', child: 'Child', sibling: 'Brother or sister', grandparent: 'Grandparent', grandchild: 'Grandchild', other: 'Other relative or friend' };
+      var FAM_REASON = { funeral: 'Cover funeral and final expenses', family: 'Leave money to family', employer: 'Losing coverage from work', replace: 'Current policy is too expensive or ending', health: 'A recent health scare', loss: 'Death of a loved one', other: 'Something else' };
+      var fam = {}, famAt = 0, famMail = '';
+      function famStepEl(name) { return document.querySelector('.fam-step[data-step="' + name + '"]'); }
+      function famShow(name) {
+        setError('fam-error');
+        var i = FAM_STEPS.indexOf(name);
+        if (i >= 0) famAt = i;
+        document.querySelectorAll('.fam-step').forEach(function (el) { el.hidden = el.getAttribute('data-step') !== name; });
+        var who = fam.firstName || 'them';
+        famStepEl(name).querySelectorAll('[data-q]').forEach(function (el) {
+          el.textContent = el.getAttribute('data-q').replace(/\{name\}/g, who).replace(/^them’s/, 'their').replace(/ them’s/g, ' their');
+        });
+        $('fam-progress').style.width = (name === 'sending' ? 100 : Math.round((famAt / FAM_STEPS.length) * 100)) + '%';
+        $('fam-back').style.visibility = (name === 'sending' || famAt === 0) ? 'hidden' : 'visible';
+        $('fam-body').scrollTop = 0;
+        var first = famStepEl(name).querySelector('input, select');
+        if (first) first.focus();
+      }
+      function famNext() { famShow(FAM_STEPS[Math.min(famAt + 1, FAM_STEPS.length - 1)]); }
+      function openFamily() {
+        if (!lastData || !lastData.familyPass) return;
+        closeReq();
+        fam = {}; famMail = '';
+        $('fam-form').reset();
+        document.querySelectorAll('.fam-opts button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+        $('fam-form').hidden = false;
+        $('fam-sent').hidden = true;
+        $('fam-frame').hidden = true; $('fam-frame').removeAttribute('src');
+        $('fam-body').classList.remove('results');
+        $('fam-title').textContent = 'Family member quote';
+        $('fam-modal').hidden = false;
+        document.body.style.overflow = 'hidden';
+        famShow('relationship');
+      }
+      function closeFamily() {
+        $('fam-modal').hidden = true;
+        $('fam-frame').removeAttribute('src');
+        document.body.style.overflow = '';
+      }
+      function famAge(m, d, y, today) {
+        var age = today.getFullYear() - y;
+        if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--;
+        return age;
+      }
+      // Checks the current step. Returns an error message, or '' if it's fine.
+      function famCheck(name) {
+        var v = function (id) { return $(id).value.trim(); };
+        if (name === 'name') {
+          fam.firstName = v('fam-first'); fam.lastName = v('fam-last');
+          if (!fam.firstName || !fam.lastName) return 'Please enter their first and last name.';
+        } else if (name === 'dob') {
+          var m = parseInt(v('fam-dob-m'), 10), d = parseInt(v('fam-dob-d'), 10), y = parseInt(v('fam-dob-y'), 10);
+          var dt = new Date(y, m - 1, d);
+          if (!(y > 1900) || dt.getMonth() !== m - 1 || dt.getDate() !== d) return 'Please enter a valid date of birth (MM DD YYYY).';
+          var age = famAge(m, d, y, new Date());
+          if (age < 18 || age > 89) return 'This quote is for ages 18 to 89. Please call your agent to talk about other options.';
+          fam.dob = (m < 10 ? '0' : '') + m + '/' + (d < 10 ? '0' : '') + d + '/' + y;
+          fam.age = age;
+        } else if (name === 'state') {
+          fam.state = v('fam-state');
+          if (!fam.state) return 'Please choose the state they live in.';
+          fam.stateName = $('fam-state').options[$('fam-state').selectedIndex].text;
+        } else if (name === 'email') {
+          fam.email = v('fam-email'); fam.noEmail = false;
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fam.email)) return 'Please enter a valid email address, or tap “They don’t have an email”.';
+        } else if (name === 'phone') {
+          fam.phone = v('fam-phone').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+          if (fam.phone.length !== 10) return 'Please enter a 10-digit phone number.';
+        }
+        return '';
+      }
+      function famPhoneFmt(p) { return '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6); }
+      // The email the client sends their agent (from their own email app).
+      function famMailto(agent) {
+        var client = (lastData && lastData.fullName) || '';
+        var full = fam.firstName + ' ' + fam.lastName;
+        var body = ['Hi ' + agent.name.split(' ')[0] + ',', '',
+          'I would like to get a life insurance quote for a family member.', '',
+          'Name: ' + full,
+          'Relationship to me: ' + FAM_REL[fam.relationship],
+          'Date of birth: ' + fam.dob + ' (age ' + fam.age + ')',
+          'Sex at birth: ' + fam.gender,
+          'Uses nicotine: ' + fam.smoker,
+          'State: ' + fam.stateName,
+          'Phone: ' + famPhoneFmt(fam.phone),
+          'Email: ' + (fam.noEmail ? 'No email' : fam.email),
+          'Main reason for coverage: ' + FAM_REASON[fam.reason], '',
+          'Thank you,', client, '', '(Sent from My Policy at alpinefairview.com)'];
+        var to = agent.email || SUPPORT_EMAIL;
+        return 'mailto:' + encodeURIComponent(to) +
+          (to !== SUPPORT_EMAIL ? '?cc=' + encodeURIComponent(SUPPORT_EMAIL) + '&' : '?') +
+          'subject=' + encodeURIComponent('Quote request for my ' + FAM_REL[fam.relationship].toLowerCase() + ' — ' + full) +
+          '&body=' + encodeURIComponent(body.join('\n'));
+      }
+      function famResults(agent) {
+        var q = new URLSearchParams({
+          fam: '1', embed: '1', n: fam.firstName, a: String(fam.age), g: fam.gender === 'Female' ? 'F' : 'M',
+          s: fam.smoker === 'Yes' ? '1' : '0', st: fam.stateName,
+          an: agent.name || '', ap: (agent.phone || '').replace(/\D/g, ''), ae: agent.email || ''
+        });
+        $('fam-form').hidden = true;
+        $('fam-sent-to').textContent = 'Sent to ' + (agent.name || 'your agent') + '.';
+        $('fam-sent').hidden = false;
+        $('fam-body').classList.add('results');
+        $('fam-title').textContent = fam.firstName + '’s quote';
+        $('fam-frame').src = '/thank-you.html?' + q.toString();
+        $('fam-frame').hidden = false;
+      }
+      $('open-family').addEventListener('click', openFamily);
+      $('cov-family-quiz').addEventListener('click', function (e) { e.preventDefault(); openFamily(); });
+      $('fam-close').addEventListener('click', closeFamily);
+      $('fam-back').addEventListener('click', function () { famShow(FAM_STEPS[Math.max(famAt - 1, 0)]); });
+      $('fam-mail-again').addEventListener('click', function () { if (famMail) location.href = famMail; });
+      document.querySelectorAll('.fam-opts').forEach(function (group) {
+        group.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          group.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+          fam[group.getAttribute('data-field')] = b.getAttribute('data-v');
+          setTimeout(famNext, 150);
+        });
+      });
+      document.querySelectorAll('.fam-next[type="button"]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var name = FAM_STEPS[famAt], err = famCheck(name);
+          if (err) return setError('fam-error', err);
+          famNext();
+        });
+      });
+      // Enter in a text box moves on (or submits on the last step).
+      $('fam-form').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || FAM_STEPS[famAt] === 'phone') return;
+        e.preventDefault();
+        var btn = famStepEl(FAM_STEPS[famAt]).querySelector('.fam-next');
+        if (btn) btn.click();
+      });
+      $('fam-no-email').addEventListener('click', function () { fam.email = ''; fam.noEmail = true; famNext(); });
+      ['fam-dob-m', 'fam-dob-d', 'fam-dob-y'].forEach(function (id, i, ids) {
+        $(id).addEventListener('input', function (e) {
+          e.target.value = e.target.value.replace(/\D/g, '');
+          if (i < 2 && e.target.value.length === 2) $(ids[i + 1]).focus();
+        });
+      });
+      $('fam-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var err = famCheck('phone');
+        if (err) return setError('fam-error', err);
+        var agent = ((lastData && lastData.agents) || [])[0] || DEFAULT_AGENT;
+        // Open the email app now, while the tap still counts as the client's action.
+        famMail = famMailto(agent);
+        location.href = famMail;
+        famShow('sending');
+        fetch('/.netlify/functions/family-lead', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pass: lastData.familyPass, member: {
+            firstName: fam.firstName, lastName: fam.lastName, dob: fam.dob, gender: fam.gender, smoker: fam.smoker,
+            state: fam.state, phone: fam.phone, email: fam.email, noEmail: fam.noEmail,
+            relationship: fam.relationship, reason: fam.reason } })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+        }).then(function (res) {
+          if (!res.ok) throw new Error(res.d.error || 'Something went wrong sending your request. Please call your agent.');
+          famResults(res.d.agent || agent);
+        }).catch(function (ex) {
+          famShow('phone');
+          setError('fam-error', ex.message && !/fetch|network/i.test(ex.message) ? ex.message : 'We couldn’t reach our server. Please check your connection and try again, or call your agent.');
+        });
       });
       $('mail-copy').addEventListener('click', function () {
         var t = $('mail-to').textContent + '\n\n' + $('mail-text').value;
@@ -1094,7 +1394,7 @@
       });
       window.addEventListener('afterprint', function () { document.body.classList.remove('printing-proof'); });
       $('doc-modal').addEventListener('click', function (e) { if (e.target === $('doc-modal')) closeDoc(); });
-      document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('proof-modal').hidden) closeProof(); else if (!$('doc-modal').hidden) closeDoc(); else if (!$('req-modal').hidden) closeReq(); });
+      document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; if (!$('fam-modal').hidden) closeFamily(); else if (!$('proof-modal').hidden) closeProof(); else if (!$('doc-modal').hidden) closeDoc(); else if (!$('req-modal').hidden) closeReq(); });
     })();
   </script>
 </body>

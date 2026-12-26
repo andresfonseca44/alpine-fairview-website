@@ -3,7 +3,8 @@
 // A client is shown the agent of the CRM account their policy lives in; their
 // change requests are emailed (from the client's own email app) to that agent.
 //
-// To add another agent: add an entry here, set its token env var in Netlify,
+// To add another agent: add an entry here, set its token env var (and its
+// inbound-lead API user/key env vars) in Netlify,
 // and put their photo in public/agents/.
 
 const ANDRES_EMAIL = 'andres@alpinefairview.com';
@@ -12,6 +13,9 @@ const ACCOUNTS = [
   {
     id: 'af',
     tokenEnv: 'DSB_MCP_TOKEN',
+    // inbound-lead API login, used to add family member leads to this CRM
+    leadUserEnv: 'DIGITALBGA_API_USER',
+    leadKeyEnv: 'DIGITALBGA_API_KEY',
     agent: {
       name: 'Andres Fonseca',
       title: 'Broker Manager, Alpine Fairview',
@@ -23,6 +27,8 @@ const ACCOUNTS = [
   {
     id: 'ty',
     tokenEnv: 'DSB_MCP_TOKEN_TY',
+    leadUserEnv: 'TY_DBGA_API_USER',
+    leadKeyEnv: 'TY_DBGA_API_KEY',
     agent: {
       name: 'Ty Odle',
       title: 'Licensed Agent, Alpine Fairview',
