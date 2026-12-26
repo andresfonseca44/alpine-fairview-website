@@ -26,6 +26,8 @@ if (q.get('fam') === '1') {
   const agentEmail = /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(q.get('ae') || '') ? q.get('ae') : '';
   const possessive = /s$/i.test(name) ? name + '’' : name + '’s';
 
+  // Family version leaves out the client reviews section (see thank-you.html CSS).
+  document.body.classList.add('fam-mode');
   if (q.get('embed') === '1') document.body.classList.add('fam-embed');
   document.title = possessive + ' quote | Alpine Fairview';
 
