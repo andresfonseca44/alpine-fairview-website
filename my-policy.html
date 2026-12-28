@@ -235,7 +235,6 @@
     .fam-spinner { width: 46px; height: 46px; border: 4px solid var(--mist); border-top-color: var(--ink); border-radius: 50%; margin: 30px auto 18px; animation: famspin .8s linear infinite; }
     @keyframes famspin { to { transform: rotate(360deg); } }
     .fam-sent { background: #EAF8F1; border-bottom: 1px solid #A8E6C9; padding: 12px 18px; font-size: 15px; color: #0B3C2A; text-align: center; }
-    .fam-sent .link { font-size: 15px; padding: 0 0 0 6px; }
     #fam-frame { flex: 1; width: 100%; border: 0; background: #F8FAF9; }
     @media (max-width: 520px) { .fam-cta-btn { width: 100%; } .fam-body { padding-top: 24px; } }
     [hidden] { display: none !important; }
@@ -304,8 +303,8 @@
     </section>
 
     <!-- Family member quote: a short quiz. Adds the person as a lead in the
-         client's agent's CRM (family-lead function), opens the client's email
-         app to tell the agent, then shows the family version of the thank-you
+         client's agent's CRM (family-lead function; the CRM emails the agent
+         about the new lead), then shows the family version of the thank-you
          page (estimated rates) inside this window. -->
     <div class="fam" id="fam-modal" role="dialog" aria-modal="true" aria-labelledby="fam-title" hidden>
       <div class="fam-head">
@@ -381,8 +380,7 @@
           </div>
         </form>
         <div class="fam-sent" id="fam-sent" hidden>
-          ✅ <strong id="fam-sent-to">Sent to your agent.</strong> Your email app opened with a message to your agent. Press send to finish.
-          <button type="button" class="link" id="fam-mail-again">Open the email again</button>
+          ✅ <strong id="fam-sent-to">Sent to your agent.</strong> <span id="fam-sent-next"></span>
         </div>
         <iframe id="fam-frame" title="Family member quote" hidden></iframe>
       </div>
@@ -637,12 +635,52 @@
           '<div class="agent-links">' +
           (a.phone ? '<a href="tel:' + esc(a.phone.replace(/\D/g, '')) + '" aria-label="Call my agent, ' + esc(a.name) + ', at ' + esc(a.phone) + '">📞 Call my agent</a>' : '') +
           (a.email ? '<a href="' + esc(agentMailto(a)) + '" aria-label="Email my agent, ' + esc(a.name) + '">✉️ Email my agent</a>' : '') +
+          '<a href="#" class="save-contact" data-agent="' + esc(a.id || '') + '" download="' + esc(a.name) + '.vcf" aria-label="Save ' + esc(a.name) + ' to my phone contacts">📇 Save to my contacts</a>' +
           '</div></div></div>';
+      }
+
+      // "Save to my contacts": a contact card (.vcf) with the agent's name, phone,
+      // email and photo. Phones offer to add it to Contacts when it's opened.
+      // Built ahead of time so the tap opens it right away.
+      function vcfEsc(v) { return String(v || '').replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\n/g, '\\n'); }
+      function agentVcard(a, photo) {
+        var parts = a.name.trim().split(/\s+/), last = parts.length > 1 ? parts.pop() : '', first = parts.join(' ');
+        var lines = ['BEGIN:VCARD', 'VERSION:3.0',
+          'N:' + vcfEsc(last) + ';' + vcfEsc(first) + ';;;',
+          'FN:' + vcfEsc(a.name),
+          'ORG:Alpine Fairview Insurance Group'];
+        if (a.title) lines.push('TITLE:' + vcfEsc(a.title));
+        if (a.phone) lines.push('TEL;TYPE=CELL,VOICE:' + a.phone);
+        if (a.email) lines.push('EMAIL;TYPE=INTERNET:' + a.email);
+        lines.push('URL:https://alpinefairview.com/my-policy', 'NOTE:My life insurance agent');
+        if (photo) lines.push('PHOTO;ENCODING=b;TYPE=JPEG:' + photo);
+        lines.push('END:VCARD');
+        return lines.join('\r\n') + '\r\n';
+      }
+      function prepareContactLinks(agents) {
+        agents.forEach(function (a) {
+          var link = document.querySelector('.save-contact[data-agent="' + (a.id || '') + '"]');
+          if (!link) return;
+          var set = function (photo) {
+            if (link.href.indexOf('blob:') === 0) URL.revokeObjectURL(link.href);
+            link.href = URL.createObjectURL(new Blob([agentVcard(a, photo)], { type: 'text/vcard;charset=utf-8' }));
+          };
+          set('');
+          if (!a.photo) return;
+          fetch(a.photo).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+            if (!b) return;
+            var fr = new FileReader();
+            fr.onload = function () { set(String(fr.result).split(',')[1] || ''); };
+            fr.readAsDataURL(b);
+          }).catch(function () {});
+        });
       }
 
       function renderPolicies(data) {
         lastData = data;
-        $('agents').innerHTML = ((data.agents && data.agents.length) ? data.agents : [DEFAULT_AGENT]).map(agentCard).join('');
+        var agentList = (data.agents && data.agents.length) ? data.agents : [DEFAULT_AGENT];
+        $('agents').innerHTML = agentList.map(agentCard).join('');
+        prepareContactLinks(agentList);
         var list = data.policies || [];
         // Clients not sold yet only see pre-approvals (the server never mixes the two).
         var allPre = list.length > 0 && list.every(function (p) { return p.preApproval; });
@@ -1027,7 +1065,7 @@
       var FAM_STEPS = ['relationship', 'reason', 'name', 'gender', 'dob', 'state', 'smoker', 'email', 'phone'];
       var FAM_REL = { spouse: 'Spouse or partner', parent: 'Parent', child: 'Child', sibling: 'Brother or sister', grandparent: 'Grandparent', grandchild: 'Grandchild', other: 'Other relative or friend' };
       var FAM_REASON = { funeral: 'Cover funeral and final expenses', family: 'Leave money to family', employer: 'Losing coverage from work', replace: 'Current policy is too expensive or ending', health: 'A recent health scare', loss: 'Death of a loved one', other: 'Something else' };
-      var fam = {}, famAt = 0, famMail = '';
+      var fam = {}, famAt = 0;
       function famStepEl(name) { return document.querySelector('.fam-step[data-step="' + name + '"]'); }
       function famShow(name) {
         setError('fam-error');
@@ -1048,7 +1086,7 @@
       function openFamily() {
         if (!lastData || !lastData.familyPass) return;
         closeReq();
-        fam = {}; famMail = '';
+        fam = {};
         $('fam-form').reset();
         document.querySelectorAll('.fam-opts button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
         $('fam-form').hidden = false;
@@ -1097,29 +1135,6 @@
         }
         return '';
       }
-      function famPhoneFmt(p) { return '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6); }
-      // The email the client sends their agent (from their own email app).
-      function famMailto(agent) {
-        var client = (lastData && lastData.fullName) || '';
-        var full = fam.firstName + ' ' + fam.lastName;
-        var body = ['Hi ' + agent.name.split(' ')[0] + ',', '',
-          'I would like to get a life insurance quote for a family member.', '',
-          'Name: ' + full,
-          'Relationship to me: ' + FAM_REL[fam.relationship],
-          'Date of birth: ' + fam.dob + ' (age ' + fam.age + ')',
-          'Sex at birth: ' + fam.gender,
-          'Uses nicotine: ' + fam.smoker,
-          'State: ' + fam.stateName,
-          'Phone: ' + famPhoneFmt(fam.phone),
-          'Email: ' + (fam.noEmail ? 'No email' : fam.email),
-          'Main reason for coverage: ' + FAM_REASON[fam.reason], '',
-          'Thank you,', client, '', '(Sent from My Policy at alpinefairview.com)'];
-        var to = agent.email || SUPPORT_EMAIL;
-        return 'mailto:' + encodeURIComponent(to) +
-          (to !== SUPPORT_EMAIL ? '?cc=' + encodeURIComponent(SUPPORT_EMAIL) + '&' : '?') +
-          'subject=' + encodeURIComponent('Quote request for my ' + FAM_REL[fam.relationship].toLowerCase() + ' — ' + full) +
-          '&body=' + encodeURIComponent(body.join('\n'));
-      }
       function famResults(agent) {
         var q = new URLSearchParams({
           fam: '1', embed: '1', n: fam.firstName, a: String(fam.age), g: fam.gender === 'Female' ? 'F' : 'M',
@@ -1128,6 +1143,7 @@
         });
         $('fam-form').hidden = true;
         $('fam-sent-to').textContent = 'Sent to ' + (agent.name || 'your agent') + '.';
+        $('fam-sent-next').textContent = (agent.name ? agent.name.split(' ')[0] : 'Your agent') + ' will call ' + fam.firstName + ' soon.';
         $('fam-sent').hidden = false;
         $('fam-body').classList.add('results');
         $('fam-title').textContent = fam.firstName + '’s quote';
@@ -1138,7 +1154,6 @@
       $('cov-family-quiz').addEventListener('click', function (e) { e.preventDefault(); openFamily(); });
       $('fam-close').addEventListener('click', closeFamily);
       $('fam-back').addEventListener('click', function () { famShow(FAM_STEPS[Math.max(famAt - 1, 0)]); });
-      $('fam-mail-again').addEventListener('click', function () { if (famMail) location.href = famMail; });
       document.querySelectorAll('.fam-opts').forEach(function (group) {
         group.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return;
@@ -1173,9 +1188,6 @@
         var err = famCheck('phone');
         if (err) return setError('fam-error', err);
         var agent = ((lastData && lastData.agents) || [])[0] || DEFAULT_AGENT;
-        // Open the email app now, while the tap still counts as the client's action.
-        famMail = famMailto(agent);
-        location.href = famMail;
         famShow('sending');
         fetch('/.netlify/functions/family-lead', {
           method: 'POST',
