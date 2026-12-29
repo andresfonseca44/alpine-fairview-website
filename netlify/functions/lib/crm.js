@@ -67,15 +67,23 @@ async function callTool(name, args, token, retried = false) {
   try {
     msg = await mcpPost(token, { jsonrpc: '2.0', id: Date.now(), method: 'tools/call', params: { name, arguments: args } });
   } catch (err) {
-    // Expired MCP session: start a fresh one once.
+    // Expired or refused MCP session: start a fresh one once.
     const s = sessionFor(token);
-    if (!retried && (err.status === 404 || err.status === 400) && s.id) {
+    if (!retried && [400, 401, 403, 404, 409].includes(err.status)) {
       s.id = null; s.initialized = false;
       return callTool(name, args, token, true);
     }
     throw err;
   }
-  if (msg.error) throw new Error(`CRM error: ${msg.error.message || JSON.stringify(msg.error)}`);
+  if (msg.error) {
+    // Session-level errors come back as JSON-RPC errors: retry once on a new session.
+    const s = sessionFor(token);
+    if (!retried && /session/i.test(msg.error.message || '')) {
+      s.id = null; s.initialized = false;
+      return callTool(name, args, token, true);
+    }
+    throw new Error(`CRM error: ${msg.error.message || JSON.stringify(msg.error)}`);
+  }
   const result = msg.result || {};
   if (result.structuredContent) return result.structuredContent;
   const text = (result.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');

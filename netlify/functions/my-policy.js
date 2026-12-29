@@ -95,10 +95,20 @@ function indexKey(acct, dob, ssn4) {
   return sha256(`${token(acct)}|${dob}|${ssn4}`);
 }
 
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i]); }
+  }));
+  return out;
+}
+
 async function buildIndex(acct) {
   const index = {};
   const statuses = [...Object.keys(CLIENT_STATUS), ...PREAPPROVAL_STATUS];
-  const pages = await Promise.all(statuses.map(async (status) => {
+  // A few statuses at a time, so a refresh doesn't hit the CRM's rate limit.
+  const pages = await mapLimit(statuses, 4, async (status) => {
     const rows = [];
     for (let offset = 0; offset < 10000; offset += 1000) {
       const res = await callTool('leads_search', { status, limit: 1000, offset }, token(acct));
@@ -108,7 +118,7 @@ async function buildIndex(acct) {
       if (data.length < 1000 || offset + 1000 >= total) break;
     }
     return rows;
-  }));
+  });
   for (const lead of pages.flat()) {
     const dob = normDob(lead.date_of_birth);
     const ssn = String(lead.ssn || '').replace(/\D/g, '');
@@ -129,8 +139,14 @@ async function findLeadUids(store, acct, dob, ssn4) {
   // Rebuild if stale, or on a miss when the index is over a minute old
   // (so a client sold a few minutes ago can still log in).
   if (age > INDEX_MAX_AGE_MS || (!hit && age > INDEX_MIN_AGE_MS)) {
-    cached = await buildIndex(acct);
-    await store.setJSON(blobKey, cached);
+    try {
+      cached = await buildIndex(acct);
+      await store.setJSON(blobKey, cached);
+    } catch (e) {
+      // CRM refused the refresh: keep using the last good index instead of failing.
+      if (!cached) throw e;
+      console.error(`my-policy: index refresh for ${acct.id} failed, using index from ${new Date(cached.builtAt).toISOString()}:`, e.message);
+    }
   }
   return cached.index[k] || [];
 }
@@ -280,13 +296,17 @@ exports.handler = async (event) => {
         return { acct, leads };
       } catch (e) {
         console.error(`my-policy: CRM account ${acct.id} failed:`, e.message);
-        return { acct, leads: [], failed: true };
+        return { acct, leads: [], failed: true, code: `${acct.id}:${e.status || (/CRM tool/.test(e.message) ? 'tool' : /CRM error/.test(e.message) ? 'rpc' : 'net')}` };
       }
     }));
     const groups = found.filter((g) => g.leads.length);
     const leads = groups.flatMap((g) => g.leads);
     if (!leads.length) {
-      if (found.every((g) => g.failed)) throw new Error('All CRM accounts failed');
+      if (found.every((g) => g.failed)) {
+        const err = new Error('All CRM accounts failed');
+        err.code = found.map((g) => g.code).join(',');
+        throw err;
+      }
       return json(404, { error: "We couldn't find a policy that matches that information. Please check what you entered, or call us at 773-800-0116." });
     }
 
@@ -314,8 +334,9 @@ exports.handler = async (event) => {
       familyPass: makePass(groups[0].acct, fullName)
     });
   } catch (err) {
-    console.error('my-policy error:', err.message);
-    return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.' });
+    console.error('my-policy error:', err.message, err.code || '');
+    // `code` says which CRM account failed and how (e.g. "af:401"); no client data or secrets.
+    return json(500, { error: 'Something went wrong on our end. Please call us at 773-800-0116.', code: err.code || 'server' });
   }
 };
 
