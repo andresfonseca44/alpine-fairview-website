@@ -65,6 +65,9 @@ const PREAPPROVAL_STATUS = new Set([
 ]);
 const PRE_LABEL = 'Pre-Approved';
 
+// No longer in force: Payment Issue (60) and Declined (380). Shown under "Previous".
+const PREVIOUS_STATUS = new Set([60, 380]);
+
 const headers = {
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store'
@@ -315,8 +318,9 @@ exports.handler = async (event) => {
       const [carriers, products] = await Promise.all([carrierNames(g.acct), productNames(g.acct)]);
       policies.push(...toClientPolicies(g.leads, carriers, products, g.acct.id));
     }
-    // A client who already bought sees their policies, not leftover quotes.
-    if (policies.some((p) => !p.preApproval)) policies = policies.filter((p) => !p.preApproval);
+    // A client with a current policy sees their policies, not leftover quotes.
+    // A lapsed or declined policy (PREVIOUS) doesn't hide a new quote.
+    if (policies.some((p) => !p.preApproval && !PREVIOUS_STATUS.has(p.statusCode))) policies = policies.filter((p) => !p.preApproval);
     // A finished quote hides blank quote records next to it.
     if (policies.some((p) => p.preApproval && !p.quotePending)) policies = policies.filter((p) => !p.quotePending);
     // Matched, but nothing the client may see (e.g. moved to Withdrawn since indexing).
